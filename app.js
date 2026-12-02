@@ -179,8 +179,7 @@ function openDiagramModal(scope, customerId, customerName, receiptNo = "", curre
   document.getElementById("diagScope").value = scope;
   document.getElementById("diagCustomerId").value = customerId;
   document.getElementById("diagReceiptNo").value = receiptNo;
-  document.getElementById("diagTargetLabel").value =
-    scope === "receipt" ? `${customerName} — บิล ${receiptNo}` : `${customerName} (ผังรวมลูกค้า)`;
+  document.getElementById("diagTargetLabel").value = `${customerName} (ผังรวมลูกค้า)`;
   document.getElementById("diagPdfUrl").value = currentPdf || "";
   document.getElementById("diagramModal").showModal();
 }
@@ -260,7 +259,7 @@ async function addCustomerMaintenance(customerId, btnEl) {
   }
 }
 
-// ดึงประวัติการซ่อมทั้งหมดของลูกค้ารายนั้น (ทั้งที่ผูกกับลูกค้าโดยตรง และของเดิมที่เคยบันทึกไว้)
+// ดึงประวัติการซ่อมทั้งหมดของลูกค้ารายนั้น
 function getCustomerMaintenanceLogs(customer) {
   const all = [];
   const seen = new Set();
@@ -337,7 +336,7 @@ function renderCustomerDetail(filtered) {
         </div>
       </div>
 
-      <!-- กล่องบันทึกและประวัติการซ่อมบำรุงของลูกค้า (ผูกกับลูกค้าโดยตรง กดดูตรงนี้ได้เลย) -->
+      <!-- กล่องบันทึกและประวัติการซ่อมบำรุงของลูกค้า -->
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
@@ -370,19 +369,6 @@ function renderCustomerDetail(filtered) {
                 <strong>เลขที่บิล: ${escapeAttr(r.receiptNo || "-")}</strong>
                 ${r.jobTitle ? `— <span>${escapeAttr(r.jobTitle)}</span>` : ""}
                 ${r.issueDate ? `<span class="pill" style="margin-left:6px;">วันที่: ${formatDateISO(r.issueDate)}</span>` : ""}
-              </div>
-
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <button type="button" class="btn btn-secondary btn-sm"
-                  onclick="openDiagramModal('receipt', '${safeCustId}', '${escapeAttr(current.customerName)}', '${escapeAttr(r.receiptNo)}', '${escapeAttr(r.diagramPdf || "")}')">
-                  + Diagram บิล
-                </button>
-                ${r.diagramPdf
-                  ? `<button type="button" class="btn btn-primary btn-sm"
-                      onclick="openPdfViewer('${escapeAttr(r.diagramPdf)}', 'บิล ${escapeAttr(r.receiptNo)} — Diagram (PDF)')">
-                      ดู Diagram บิล (PDF)
-                    </button>`
-                  : `<span style="font-size:12px;color:#94a3b8;">ไม่มีไฟล์ PDF บิลนี้</span>`}
               </div>
             </div>
 
