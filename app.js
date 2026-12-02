@@ -81,13 +81,6 @@ async function fetchFromSheet() {
   }
 
   try {
-    if (!API_URL || API_URL.includes("วาง_DEPLOYMENT_ID_ของคุณที่นี่")) {
-      throw new Error("ยังไม่ได้ตั้งค่า API_URL ที่ลงท้ายด้วย /exec ในไฟล์ app.js");
-    }
-    if (API_URL.includes("script.googleusercontent.com/macros/echo")) {
-      throw new Error("กรุณาใช้ URL ที่ลงท้ายด้วย /exec จากหน้า Manage deployments แทนลิงก์ /echo");
-    }
-
     const res = await fetch(`${API_URL}?t=${Date.now()}`, {
       method: "GET",
       redirect: "follow"
@@ -224,6 +217,7 @@ async function handleSaveDiagram(e) {
   }
 }
 
+// บันทึกการซ่อมผูกกับลูกค้าโดยตรง (ไม่ผูกกับ Invoice)
 async function addCustomerMaintenance(customerId, btnEl) {
   const dateEl = document.getElementById(`custMDate_${customerId}`);
   const detailEl = document.getElementById(`custMDetail_${customerId}`);
@@ -234,10 +228,6 @@ async function addCustomerMaintenance(customerId, btnEl) {
     alert("กรุณากรอกวันที่ซ่อม/เปลี่ยน และรายละเอียดการซ่อมบำรุง");
     return;
   }
-
-  const current = customersData.find(c => c.customerId === customerId);
-  const firstReceipt = current?.receipts?.[0];
-  const firstItem = firstReceipt?.items?.[0];
 
   const prevLabel = btnEl.textContent;
   btnEl.disabled = true;
@@ -251,11 +241,11 @@ async function addCustomerMaintenance(customerId, btnEl) {
       body: JSON.stringify({
         action: "addMaintenance",
         customerId,
-        receiptNo: firstReceipt?.receiptNo || "",
-        itemId: firstItem?.id || "",
-        productName: firstItem?.productName || firstItem?.model || "",
-        serialNo: firstItem?.serialNo || "",
-        ip: firstItem?.ip || "",
+        receiptNo: "",
+        itemId: "",
+        productName: "",
+        serialNo: "",
+        ip: "",
         date: dateVal,
         detail: detailVal
       })
@@ -268,6 +258,37 @@ async function addCustomerMaintenance(customerId, btnEl) {
     btnEl.disabled = false;
     btnEl.textContent = prevLabel;
   }
+}
+
+// ดึงประวัติการซ่อมทั้งหมดของลูกค้ารายนั้น (ทั้งที่ผูกกับลูกค้าโดยตรง และของเดิมที่เคยบันทึกไว้)
+function getCustomerMaintenanceLogs(customer) {
+  const all = [];
+  const seen = new Set();
+
+  const pushUnique = (m) => {
+    if (!m || !m.detail) return;
+    const key = `${formatDateISO(m.date)}|${String(m.detail).trim()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      all.push(m);
+    }
+  };
+
+  if (Array.isArray(customer.maintenance)) {
+    customer.maintenance.forEach(pushUnique);
+  }
+  (customer.receipts || []).forEach(r => {
+    if (Array.isArray(r.maintenance)) {
+      r.maintenance.forEach(pushUnique);
+    }
+    (r.items || []).forEach(item => {
+      if (Array.isArray(item.maintenance)) {
+        item.maintenance.forEach(pushUnique);
+      }
+    });
+  });
+
+  return all.sort((a, b) => formatDateISO(b.date).localeCompare(formatDateISO(a.date)));
 }
 
 function renderCustomerDetail(filtered) {
@@ -285,6 +306,8 @@ function renderCustomerDetail(filtered) {
 
   const receipts = current.receipts || [];
   const safeCustId = escapeAttr(current.customerId);
+  const custLogs = getCustomerMaintenanceLogs(current);
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   panel.innerHTML = `
     <div class="card">
@@ -314,17 +337,26 @@ function renderCustomerDetail(filtered) {
         </div>
       </div>
 
-      <!-- กล่องบันทึกการซ่อมของลูกค้า (เหลืออันเดียวต่อลูกค้า) -->
-      <div class="invoice-box" style="margin-bottom:16px;">
-        <div style="font-weight:700;margin-bottom:8px;color:#1e3a8a;">บันทึกการซ่อมบำรุงของลูกค้า</div>
-        <div class="maint-form">
-          <input type="date" id="custMDate_${safeCustId}" />
-          <input type="text" id="custMDetail_${safeCustId}" style="flex:1;min-width:220px;" placeholder="พิมพ์รายละเอียดการซ่อม/เปลี่ยนอุปกรณ์..." />
+      <!-- กล่องบันทึกและประวัติการซ่อมบำรุงของลูกค้า (ผูกกับลูกค้าโดยตรง กดดูตรงนี้ได้เลย) -->
+      <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
+        </div>
+
+        <div class="maint-form" style="margin-bottom:10px;">
+          <input type="date" id="custMDate_${safeCustId}" value="${todayStr}" />
+          <input type="text" id="custMDetail_${safeCustId}" style="flex:1;min-width:240px;" placeholder="พิมพ์รายละเอียดการซ่อม / เปลี่ยนอุปกรณ์ / อาการเสีย..." />
           <button type="button" class="btn btn-primary btn-sm"
             onclick="addCustomerMaintenance('${safeCustId}', this)">
             + บันทึกซ่อม
           </button>
         </div>
+
+        ${custLogs.length === 0
+          ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
+          : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
+              ${custLogs.map(m => `<li><b>${formatDateISO(m.date)}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
+            </ul>`}
       </div>
 
       <h3 style="margin:0 0 12px;">Invoices / งานติดตั้ง (${receipts.length} บิล)</h3>
@@ -365,7 +397,7 @@ function renderCustomerDetail(filtered) {
                     <th>วันหมดประกัน & สถานะ</th>
                     <th>ราคา</th>
                     <th>Distributor</th>
-                    <th>หมายเหตุ & ประวัติการซ่อมแซม</th>
+                    <th>หมายเหตุ</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -374,7 +406,6 @@ function renderCustomerDetail(filtered) {
                     const badge = daysLeft <= WARN_DAYS
                       ? `<span class="badge-warn">${daysLeft < 0 ? "หมดอายุแล้ว" : `ใกล้หมดอายุ (${daysLeft} วัน)`}</span>`
                       : `<span class="badge-ok">ปกติ (เหลือ ${daysLeft} วัน)</span>`;
-                    const logs = item.maintenance || [];
                     const prodLabel = item.productName || item.productType || item.model || "-";
 
                     return `
@@ -386,14 +417,7 @@ function renderCustomerDetail(filtered) {
                         <td>${formatDateISO(item.warrantyEnd)}<br/>${badge}</td>
                         <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
                         <td>${escapeAttr(item.distributor || "-")}</td>
-                        <td>
-                          <div>${escapeAttr(item.note || "-")}</div>
-                          <ul class="maint-list">
-                            ${logs.length
-                              ? logs.map(m => `<li><b>${formatDateISO(m.date)}:</b> ${escapeAttr(m.detail)}</li>`).join("")
-                              : "<li>ยังไม่มีประวัติการซ่อมแซม</li>"}
-                          </ul>
-                        </td>
+                        <td>${escapeAttr(item.note || "-")}</td>
                       </tr>
                     `;
                   }).join("")}
