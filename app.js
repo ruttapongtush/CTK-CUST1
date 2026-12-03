@@ -53,9 +53,38 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
+function getReceiptBillSrc(receipt) {
+  if (!receipt) return "";
+  const candidates = [
+    receipt.billImage,
+    receipt.billUrl,
+    receipt.receiptImage,
+    receipt.receiptUrl,
+    receipt.image,
+    receipt.file,
+    receipt.fileUrl,
+    receipt.attachment,
+    receipt.pdfUrl
+  ];
+  for (const val of candidates) {
+    if (typeof val === "string" && val.trim() !== "") {
+      return val.trim();
+    }
+  }
+  return "";
+}
+
 function openPdfViewer(rawPath, title = "Diagram (PDF)") {
-  const cleanPath = String(rawPath || "").trim().replace(/^\/+/, "");
+  const cleanPath = String(rawPath || "").trim();
   if (!cleanPath) return;
+
+  const isDataOrUrl =
+    cleanPath.startsWith("data:") ||
+    cleanPath.startsWith("http://") ||
+    cleanPath.startsWith("https://") ||
+    cleanPath.startsWith("blob:");
+
+  const targetSrc = isDataOrUrl ? cleanPath : cleanPath.replace(/^\/+/, "");
 
   const modal = document.getElementById("pdfViewerModal");
   const iframe = document.getElementById("pdfIframe");
@@ -63,8 +92,8 @@ function openPdfViewer(rawPath, title = "Diagram (PDF)") {
   const extLink = document.getElementById("pdfExternalLink");
 
   if (titleEl) titleEl.textContent = title;
-  if (extLink) extLink.href = cleanPath;
-  if (iframe) iframe.src = cleanPath;
+  if (extLink) extLink.href = targetSrc;
+  if (iframe) iframe.src = targetSrc;
   if (modal) modal.showModal();
 }
 
@@ -149,17 +178,12 @@ async function handleBillImageSelected(event) {
   }
 }
 
-function openBillImageViewer(imageSrc, title = "รูปบิล") {
-  if (!imageSrc) return;
-  const modal = document.getElementById("pdfViewerModal");
-  const iframe = document.getElementById("pdfIframe");
-  const titleEl = document.getElementById("pdfViewerTitle");
-  const extLink = document.getElementById("pdfExternalLink");
-
-  if (titleEl) titleEl.textContent = title;
-  if (extLink) extLink.href = imageSrc;
-  if (iframe) iframe.src = imageSrc;
-  if (modal) modal.showModal();
+function openBillViewer(customerId, receiptNo, billSrc) {
+  if (!billSrc) {
+    alert("บิลนี้ยังไม่มีรูปภาพที่บันทึกไว้ สามารถกดปุ่ม Scan เพื่อเพิ่มรูปบิลได้เลยครับ");
+    return;
+  }
+  openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
 }
 
 async function fetchFromSheet() {
@@ -304,7 +328,6 @@ async function handleSaveDiagram(e) {
   }
 }
 
-// บันทึกการซ่อมผูกกับลูกค้าโดยตรง (ไม่ผูกกับ Invoice)
 async function addCustomerMaintenance(customerId, btnEl) {
   const dateEl = document.getElementById(`custMDate_${customerId}`);
   const detailEl = document.getElementById(`custMDetail_${customerId}`);
@@ -347,17 +370,19 @@ async function addCustomerMaintenance(customerId, btnEl) {
   }
 }
 
-// ดึงประวัติการซ่อมทั้งหมดของลูกค้ารายนั้น
 function getCustomerMaintenanceLogs(customer) {
   const all = [];
   const seen = new Set();
 
   const pushUnique = (m) => {
-    if (!m || !m.detail) return;
-    const key = `${formatDateISO(m.date)}|${String(m.detail).trim()}`;
+    if (!m) return;
+    const cleanDetail = String(m.detail || "").trim();
+    if (!cleanDetail || cleanDetail === "-") return;
+    const cleanDate = formatDateISO(m.date);
+    const key = `${cleanDate}|${cleanDetail}`;
     if (!seen.has(key)) {
       seen.add(key);
-      all.push(m);
+      all.push({ date: cleanDate, detail: cleanDetail });
     }
   };
 
@@ -375,7 +400,7 @@ function getCustomerMaintenanceLogs(customer) {
     });
   });
 
-  return all.sort((a, b) => formatDateISO(b.date).localeCompare(formatDateISO(a.date)));
+  return all.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
 function renderCustomerDetail(filtered) {
@@ -424,7 +449,6 @@ function renderCustomerDetail(filtered) {
         </div>
       </div>
 
-      <!-- กล่องบันทึกและประวัติการซ่อมบำรุงของลูกค้า -->
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
@@ -442,7 +466,7 @@ function renderCustomerDetail(filtered) {
         ${custLogs.length === 0
           ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
-              ${custLogs.map(m => `<li><b>${formatDateISO(m.date)}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
+              ${custLogs.map(m => `<li><b>${escapeAttr(m.date)}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
             </ul>`}
       </div>
 
@@ -450,7 +474,9 @@ function renderCustomerDetail(filtered) {
 
       ${receipts.length === 0
         ? `<div class="empty-state">ยังไม่มีรายการบิลสำหรับลูกค้ารายนี้</div>`
-        : receipts.map(r => `
+        : receipts.map(r => {
+          const billSrc = getReceiptBillSrc(r);
+          return `
           <div class="invoice-box">
             <div class="invoice-head">
               <div>
@@ -460,10 +486,10 @@ function renderCustomerDetail(filtered) {
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                ${r.billImage
+                ${billSrc
                   ? `<button type="button" class="btn btn-primary btn-sm"
-                      onclick="openBillImageViewer('${escapeAttr(r.billImage)}', 'รูปบิล ${escapeAttr(r.receiptNo)}')">
-                      ดูรูปบิล
+                      onclick="openBillViewer('${safeCustId}', '${escapeAttr(r.receiptNo)}', '${escapeAttr(billSrc)}')">
+                      ดูบิล
                     </button>`
                   : `<span style="font-size:12px;color:#94a3b8;">ไม่มีบิล</span>`}
                 <button type="button" class="btn btn-sm" style="background:#0f766e;color:#ffffff;"
@@ -512,7 +538,8 @@ function renderCustomerDetail(filtered) {
               </table>
             </div>
           </div>
-        `).join("")}
+        `;
+        }).join("")}
     </div>
   `;
 }
