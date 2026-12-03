@@ -3,6 +3,7 @@ const WARN_DAYS = 30;
 
 let customersData = [];
 let selectedCustomerId = null;
+let pendingBillUpload = { customerId: "", receiptNo: "", btnEl: null };
 
 function parseCleanDate(val) {
   if (!val) return null;
@@ -72,6 +73,93 @@ function closePdfViewer() {
   const iframe = document.getElementById("pdfIframe");
   if (iframe) iframe.src = "";
   if (modal) modal.close();
+}
+
+function triggerBillScanUpload(customerId, receiptNo, btnEl) {
+  pendingBillUpload = { customerId, receiptNo, btnEl };
+  const input = document.getElementById("billImageInput");
+  if (input) {
+    input.value = "";
+    input.click();
+  }
+}
+
+function compressImageToDataUrl(file, maxWidth = 1200, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("อ่านไฟล์รูปภาพไม่สำเร็จ"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("ไฟล์ไม่ใช่รูปภาพที่รองรับ"));
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleBillImageSelected(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const { customerId, receiptNo, btnEl } = pendingBillUpload;
+  if (!customerId || !receiptNo) return;
+
+  const prevHtml = btnEl ? btnEl.innerHTML : "";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "กำลังอัปโหลด...";
+  }
+
+  try {
+    const imageDataUrl = await compressImageToDataUrl(file);
+
+    await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify({
+        action: "updateReceiptImage",
+        customerId,
+        receiptNo,
+        billImage: imageDataUrl
+      })
+    });
+
+    await fetchFromSheet();
+  } catch (err) {
+    alert("อัปโหลดรูปบิลไม่สำเร็จ: " + err.message);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = prevHtml;
+    }
+  }
+}
+
+function openBillImageViewer(imageSrc, title = "รูปบิล") {
+  if (!imageSrc) return;
+  const modal = document.getElementById("pdfViewerModal");
+  const iframe = document.getElementById("pdfIframe");
+  const titleEl = document.getElementById("pdfViewerTitle");
+  const extLink = document.getElementById("pdfExternalLink");
+
+  if (titleEl) titleEl.textContent = title;
+  if (extLink) extLink.href = imageSrc;
+  if (iframe) iframe.src = imageSrc;
+  if (modal) modal.showModal();
 }
 
 async function fetchFromSheet() {
@@ -369,6 +457,19 @@ function renderCustomerDetail(filtered) {
                 <strong>เลขที่บิล: ${escapeAttr(r.receiptNo || "-")}</strong>
                 ${r.jobTitle ? `— <span>${escapeAttr(r.jobTitle)}</span>` : ""}
                 ${r.issueDate ? `<span class="pill" style="margin-left:6px;">วันที่: ${formatDateISO(r.issueDate)}</span>` : ""}
+              </div>
+
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                ${r.billImage
+                  ? `<button type="button" class="btn btn-primary btn-sm"
+                      onclick="openBillImageViewer('${escapeAttr(r.billImage)}', 'รูปบิล ${escapeAttr(r.receiptNo)}')">
+                      ดูรูปบิล
+                    </button>`
+                  : `<span style="font-size:12px;color:#94a3b8;">ไม่มีบิล</span>`}
+                <button type="button" class="btn btn-sm" style="background:#0f766e;color:#ffffff;"
+                  onclick="triggerBillScanUpload('${safeCustId}', '${escapeAttr(r.receiptNo)}', this)">
+                  📎 Scan
+                </button>
               </div>
             </div>
 
