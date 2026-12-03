@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,58 @@
     </form>
   </dialog>
 
+  <!-- โมดอลแก้ไขรายการสินค้าในบิล -->
+  <dialog id="editItemModal" class="modal">
+    <form method="dialog" onsubmit="handleSaveItemEdit(event)">
+      <h3>แก้ไขรายการสินค้า</h3>
+      <input type="hidden" id="editItemCustId" />
+      <input type="hidden" id="editItemReceiptNo" />
+      <input type="hidden" id="editItemIndex" />
+      <input type="hidden" id="editItemOrigSerial" />
+      <input type="hidden" id="editItemOrigProd" />
+
+      <div class="form-group">
+        <label>สินค้า / รุ่น (ProductName)</label>
+        <input type="text" id="editItemProductName" required />
+      </div>
+
+      <div class="form-group">
+        <label>S/N (SerialNO)</label>
+        <input type="text" id="editItemSerialNo" />
+      </div>
+
+      <div class="form-group">
+        <label>IP (IPDevice)</label>
+        <input type="text" id="editItemIp" />
+      </div>
+
+      <div class="form-group">
+        <label>วันหมดประกัน / การรับประกัน (Warranty)</label>
+        <input type="text" id="editItemWarranty" placeholder="เช่น 3Y, 1Y หรือ 2027-12-31" />
+      </div>
+
+      <div class="form-group">
+        <label>ราคา (Price)</label>
+        <input type="number" step="any" id="editItemPrice" />
+      </div>
+
+      <div class="form-group">
+        <label>Distributor</label>
+        <input type="text" id="editItemDistributor" />
+      </div>
+
+      <div class="form-group">
+        <label>หมายเหตุ (Remark)</label>
+        <input type="text" id="editItemNote" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeEditItemModal()">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- โมดอลเปิดดู PDF / รูปบิล / ไฟล์แนบ บนเบราว์เซอร์ -->
   <dialog id="pdfViewerModal" class="modal pdf-modal">
     <div class="pdf-viewer-shell">
@@ -89,6 +141,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
