@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body>
   <header class="topbar">
@@ -37,6 +37,54 @@
       <div class="card empty-state">กำลังโหลดข้อมูลจาก Google Sheets...</div>
     </section>
   </main>
+
+  <!-- โมดอลเพิ่มบิลใหม่ (Invoice) -->
+  <dialog id="addInvoiceModal" class="modal">
+    <form method="dialog" onsubmit="handleAddInvoice(event)">
+      <h3>เพิ่มบิลใหม่</h3>
+      <input type="hidden" id="addInvCustId" />
+
+      <div class="form-group">
+        <label>ลูกค้า</label>
+        <input type="text" id="addInvCustLabel" readonly />
+      </div>
+
+      <div class="form-group">
+        <label>เลขที่บิล (InvoiceNO)</label>
+        <input type="text" id="addInvNo" required placeholder="เช่น inv2669060 หรือ 2026120301" />
+      </div>
+
+      <div class="form-group">
+        <label>ชื่องาน (JobName)</label>
+        <input type="text" id="addInvJobName" placeholder="เช่น ติดตั้งกล้อง CCTV 8 ตัว" />
+      </div>
+
+      <div class="form-group">
+        <label>ประเภทงาน (JobType)</label>
+        <input type="text" id="addInvJobType" placeholder="เช่น ติดตั้งใหม่ / ซ่อมบำรุง" />
+      </div>
+
+      <div class="form-group">
+        <label>วันที่ออกบิล (InvoiceDate)</label>
+        <input type="date" id="addInvDate" />
+      </div>
+
+      <div class="form-group">
+        <label>การรับประกัน (Warranty)</label>
+        <input type="text" id="addInvWarranty" placeholder="เช่น 1Y, 3Y" />
+      </div>
+
+      <div class="form-group">
+        <label>หมายเหตุ (Note)</label>
+        <input type="text" id="addInvNote" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeAddInvoiceModal()">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกบิลใหม่</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- โมดอลเพิ่ม/แก้ไข Diagram (PDF) -->
   <dialog id="diagramModal" class="modal">
@@ -183,6 +231,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
