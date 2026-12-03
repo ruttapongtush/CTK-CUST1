@@ -20,11 +20,19 @@ function parseCleanDate(val) {
     return new Date(y, Number(isoMatch[2]) - 1, Number(isoMatch[3]));
   }
 
-  const slashMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (slashMatch) {
-    const day = Number(slashMatch[1]);
-    const month = Number(slashMatch[2]);
-    let year = Number(slashMatch[3]);
+  // รองรับทั้ง D/M/YYYY และ YYYY/M/D (แปลง พ.ศ. > 2400 เป็น ค.ศ.)
+  const slashParts = s.split("/").map(p => p.trim());
+  if (slashParts.length === 3 && slashParts.every(p => /^\d+$/.test(p))) {
+    let day, month, year;
+    if (slashParts[0].length === 4) {
+      year = Number(slashParts[0]);
+      month = Number(slashParts[1]);
+      day = Number(slashParts[2]);
+    } else {
+      day = Number(slashParts[0]);
+      month = Number(slashParts[1]);
+      year = Number(slashParts[2]);
+    }
     if (year > 2400) year -= 543;
     return new Date(year, month - 1, day);
   }
@@ -225,7 +233,59 @@ function openBillViewer(customerId, receiptNo, billSrc) {
   openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
 }
 
-// 1. แก้ไขบิล และลบบิล
+// เพิ่มบิลใหม่
+function openAddInvoiceModal(customerId, customerName) {
+  document.getElementById("addInvCustId").value = customerId;
+  document.getElementById("addInvCustLabel").value = `${customerName} (${customerId})`;
+  document.getElementById("addInvNo").value = "";
+  document.getElementById("addInvJobName").value = "";
+  document.getElementById("addInvJobType").value = "";
+  document.getElementById("addInvDate").value = formatDateISO(new Date());
+  document.getElementById("addInvWarranty").value = "";
+  document.getElementById("addInvNote").value = "";
+  document.getElementById("addInvoiceModal").showModal();
+}
+
+function closeAddInvoiceModal() {
+  document.getElementById("addInvoiceModal").close();
+}
+
+async function handleAddInvoice(e) {
+  e.preventDefault();
+
+  const payload = {
+    action: "addInvoice",
+    customerId: document.getElementById("addInvCustId").value,
+    receiptNo: document.getElementById("addInvNo").value.trim(),
+    jobName: document.getElementById("addInvJobName").value.trim(),
+    jobType: document.getElementById("addInvJobType").value.trim(),
+    invoiceDate: document.getElementById("addInvDate").value,
+    warranty: document.getElementById("addInvWarranty").value.trim(),
+    note: document.getElementById("addInvNote").value.trim()
+  };
+
+  if (!payload.receiptNo) return;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json().catch(() => ({}));
+    if (result.status === "error") {
+      throw new Error(result.message || "เพิ่มบิลไม่สำเร็จ");
+    }
+
+    closeAddInvoiceModal();
+    await fetchFromSheet();
+  } catch (err) {
+    alert("เพิ่มบิลไม่สำเร็จ: " + err.message);
+  }
+}
+
+// แก้ไขบิล และลบบิล
 function openEditInvoiceModal(customerId, receiptNo) {
   const cust = customersData.find(c => c.customerId === customerId);
   const rec = (cust?.receipts || []).find(r => r.receiptNo === receiptNo);
@@ -527,10 +587,10 @@ async function handleSaveDiagram(e) {
 async function addCustomerMaintenance(customerId, btnEl) {
   const dateEl = document.getElementById(`custMDate_${customerId}`);
   const detailEl = document.getElementById(`custMDetail_${customerId}`);
-  const dateVal = dateEl ? dateEl.value : "";
+  const dateVal = dateEl ? formatDateISO(dateEl.value) : "";
   const detailVal = detailEl ? detailEl.value.trim() : "";
 
-  if (!dateVal || !detailVal) {
+  if (!dateVal || dateVal === "-" || !detailVal) {
     alert("กรุณากรอกวันที่ซ่อม/เปลี่ยน และรายละเอียดการซ่อมบำรุง");
     return;
   }
@@ -614,14 +674,15 @@ function renderCustomerDetail(filtered) {
 
   const receipts = current.receipts || [];
   const safeCustId = escapeAttr(current.customerId);
+  const safeCustName = escapeAttr(current.customerName || "");
   const custLogs = getCustomerMaintenanceLogs(current);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = formatDateISO(new Date());
 
   panel.innerHTML = `
     <div class="card">
       <div class="cust-header">
         <div>
-          <h2 style="margin:0;color:#1e3a8a;">${escapeAttr(current.customerName || "-")}</h2>
+          <h2 style="margin:0;color:#1e3a8a;">${safeCustName || "-"}</h2>
           <div class="cust-meta-grid">
             <div><strong>รหัสลูกค้า:</strong> ${escapeAttr(current.customerId || "-")}</div>
             <div><strong>เลขภาษี:</strong> ${escapeAttr(current.taxId || "-")}</div>
@@ -633,12 +694,16 @@ function renderCustomerDetail(filtered) {
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm"
-            onclick="openDiagramModal('customer', '${safeCustId}', '${escapeAttr(current.customerName)}', '', '${escapeAttr(current.masterDiagramPdf || "")}')">
+            onclick="openAddInvoiceModal('${safeCustId}', '${safeCustName}')">
+            + เพิ่มบิล
+          </button>
+          <button type="button" class="btn btn-primary btn-sm"
+            onclick="openDiagramModal('customer', '${safeCustId}', '${safeCustName}', '', '${escapeAttr(current.masterDiagramPdf || "")}')">
             + เพิ่ม/แก้ Diagram (PDF)
           </button>
           ${current.masterDiagramPdf
             ? `<button type="button" class="btn btn-success btn-sm"
-                onclick="openPdfViewer('${escapeAttr(current.masterDiagramPdf)}', '${escapeAttr(current.customerName)} — ผังลูกค้า (PDF)')">
+                onclick="openPdfViewer('${escapeAttr(current.masterDiagramPdf)}', '${safeCustName} — ผังลูกค้า (PDF)')">
                 เปิดผังลูกค้า (PDF)
               </button>`
             : `<span class="pill">ยังไม่มี Diagram ลูกค้า</span>`}
@@ -663,11 +728,17 @@ function renderCustomerDetail(filtered) {
         ${custLogs.length === 0
           ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
-              ${custLogs.map(m => `<li><b>${escapeAttr(m.date)}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
+              ${custLogs.map(m => `<li><b>${escapeAttr(formatDateISO(m.date))}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
             </ul>`}
       </div>
 
-      <h3 style="margin:0 0 12px;">Invoices / งานติดตั้ง (${receipts.length} บิล)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;flex-wrap:wrap;gap:8px;">
+        <h3 style="margin:0;">Invoices / งานติดตั้ง (${receipts.length} บิล)</h3>
+        <button type="button" class="btn btn-primary btn-sm"
+          onclick="openAddInvoiceModal('${safeCustId}', '${safeCustName}')">
+          + เพิ่มบิล
+        </button>
+      </div>
 
       ${receipts.length === 0
         ? `<div class="empty-state">ยังไม่มีรายการบิลสำหรับลูกค้ารายนี้</div>`
