@@ -214,6 +214,71 @@ function openBillViewer(customerId, receiptNo, billSrc) {
   openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
 }
 
+function openEditItemModal(customerId, receiptNo, itemIdx) {
+  const cust = customersData.find(c => c.customerId === customerId);
+  const rec = (cust?.receipts || []).find(r => r.receiptNo === receiptNo);
+  const item = (rec?.items || [])[itemIdx];
+  if (!item) return;
+
+  document.getElementById("editItemCustId").value = customerId;
+  document.getElementById("editItemReceiptNo").value = receiptNo;
+  document.getElementById("editItemIndex").value = String(itemIdx);
+  document.getElementById("editItemOrigSerial").value = item.serialNo || "";
+  document.getElementById("editItemOrigProd").value = item.productName || item.model || "";
+
+  document.getElementById("editItemProductName").value = item.productName || item.model || "";
+  document.getElementById("editItemSerialNo").value = item.serialNo || "";
+  document.getElementById("editItemIp").value = item.ip || "";
+  document.getElementById("editItemWarranty").value = item.warrantyText || formatDateISO(item.warrantyEnd);
+  document.getElementById("editItemPrice").value = Number(item.price || 0);
+  document.getElementById("editItemDistributor").value = item.distributor || "";
+  document.getElementById("editItemNote").value = item.note || "";
+
+  document.getElementById("editItemModal").showModal();
+}
+
+function closeEditItemModal() {
+  document.getElementById("editItemModal").close();
+}
+
+async function handleSaveItemEdit(e) {
+  e.preventDefault();
+
+  const payload = {
+    action: "updateInvoiceItem",
+    customerId: document.getElementById("editItemCustId").value,
+    receiptNo: document.getElementById("editItemReceiptNo").value,
+    itemIndex: Number(document.getElementById("editItemIndex").value),
+    origSerialNo: document.getElementById("editItemOrigSerial").value,
+    origProductName: document.getElementById("editItemOrigProd").value,
+    productName: document.getElementById("editItemProductName").value.trim(),
+    serialNo: document.getElementById("editItemSerialNo").value.trim(),
+    ip: document.getElementById("editItemIp").value.trim(),
+    warranty: document.getElementById("editItemWarranty").value.trim(),
+    price: Number(document.getElementById("editItemPrice").value) || 0,
+    distributor: document.getElementById("editItemDistributor").value.trim(),
+    remark: document.getElementById("editItemNote").value.trim()
+  };
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json().catch(() => ({}));
+    if (result.status === "error") {
+      throw new Error(result.message || "บันทึกการแก้ไขไม่สำเร็จ");
+    }
+
+    closeEditItemModal();
+    await fetchFromSheet();
+  } catch (err) {
+    alert("แก้ไขสินค้าไม่สำเร็จ: " + err.message);
+  }
+}
+
 async function fetchFromSheet() {
   const panel = document.getElementById("customerDetailPanel");
   if (panel) {
@@ -538,10 +603,11 @@ function renderCustomerDetail(filtered) {
                     <th>ราคา</th>
                     <th>Distributor</th>
                     <th>หมายเหตุ</th>
+                    <th>จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${(r.items || []).map(item => {
+                  ${(r.items || []).map((item, idx) => {
                     const daysLeft = calcDaysLeft(item.warrantyEnd);
                     const badge = daysLeft <= WARN_DAYS
                       ? `<span class="badge-warn">${daysLeft < 0 ? "หมดอายุแล้ว" : `ใกล้หมดอายุ (${daysLeft} วัน)`}</span>`
@@ -558,6 +624,12 @@ function renderCustomerDetail(filtered) {
                         <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
                         <td>${escapeAttr(item.distributor || "-")}</td>
                         <td>${escapeAttr(item.note || "-")}</td>
+                        <td>
+                          <button type="button" class="btn btn-secondary btn-sm"
+                            onclick="openEditItemModal('${safeCustId}', '${escapeAttr(r.receiptNo)}', ${idx})">
+                            แก้ไข
+                          </button>
+                        </td>
                       </tr>
                     `;
                   }).join("")}
