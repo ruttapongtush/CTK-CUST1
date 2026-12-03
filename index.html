@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body>
   <header class="topbar">
@@ -65,7 +65,7 @@
     </form>
   </dialog>
 
-  <!-- โมดอลเปิดดู PDF บนเบราว์เซอร์ -->
+  <!-- โมดอลเปิดดู PDF / รูปบิล บนเบราว์เซอร์ -->
   <dialog id="pdfViewerModal" class="modal pdf-modal">
     <div class="pdf-viewer-shell">
       <div class="pdf-viewer-bar">
@@ -75,10 +75,20 @@
           <button type="button" class="btn btn-ghost btn-sm" onclick="closePdfViewer()">ปิด</button>
         </div>
       </div>
-      <iframe id="pdfIframe" src="" class="pdf-iframe" title="PDF Viewer"></iframe>
+      <iframe id="pdfIframe" src="" class="pdf-iframe" title="Document Viewer"></iframe>
     </div>
   </dialog>
 
-  <script src="app.js?v=10"></script>
+  <!-- ตัวเลือกรูปภาพบิล (ซ่อนไว้ เรียกผ่านปุ่ม Scan ของแต่ละ Invoice) -->
+  <input
+    type="file"
+    id="billImageInput"
+    accept="image/*"
+    capture="environment"
+    style="display:none;"
+    onchange="handleBillImageSelected(event)"
+  />
+
+  <script src="app.js?v=11"></script>
 </body>
 </html>
