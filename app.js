@@ -1,5 +1,4 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbziGhvpuP0QmvRBswNNjBFpSfVkP_97yXKwXjLGkIVlNq6DLZzZsc4mYM7E5BRd6FgN/exec";
-const WARN_DAYS = 30;
 
 let customersData = [];
 let selectedCustomerId = null;
@@ -7,22 +6,34 @@ let pendingBillUpload = { customerId: "", receiptNo: "", btnEl: null };
 
 function parseCleanDate(val) {
   if (!val) return null;
-  const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
-    const [y, m, d] = s.slice(0, 10).split("-").map(Number);
-    return new Date(y, m - 1, d);
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    let y = val.getFullYear();
+    if (y > 2400) y -= 543;
+    return new Date(y, val.getMonth(), val.getDate());
   }
-  const mThai = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (mThai) {
-    const day = Number(mThai[1]);
-    const month = Number(mThai[2]);
-    let year = Number(mThai[3]);
+
+  const s = String(val).trim();
+  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    let y = Number(isoMatch[1]);
+    if (y > 2400) y -= 543;
+    return new Date(y, Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+  }
+
+  const slashMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slashMatch) {
+    const day = Number(slashMatch[1]);
+    const month = Number(slashMatch[2]);
+    let year = Number(slashMatch[3]);
     if (year > 2400) year -= 543;
     return new Date(year, month - 1, day);
   }
+
   const dt = new Date(s);
   if (!Number.isNaN(dt.getTime())) {
-    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    let y = dt.getFullYear();
+    if (y > 2400) y -= 543;
+    return new Date(y, dt.getMonth(), dt.getDate());
   }
   return null;
 }
@@ -36,12 +47,12 @@ function formatDateISO(val) {
   return `${y}-${m}-${d}`;
 }
 
-function calcDaysLeft(endDateVal) {
+function isWarrantyActive(endDateVal) {
   const target = parseCleanDate(endDateVal);
-  if (!target) return 9999;
+  if (!target) return true;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  return target >= today;
 }
 
 function escapeAttr(str) {
@@ -212,6 +223,98 @@ function openBillViewer(customerId, receiptNo, billSrc) {
     return;
   }
   openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
+}
+
+// 1. แก้ไขบิล และลบบิล
+function openEditInvoiceModal(customerId, receiptNo) {
+  const cust = customersData.find(c => c.customerId === customerId);
+  const rec = (cust?.receipts || []).find(r => r.receiptNo === receiptNo);
+  if (!rec) return;
+
+  document.getElementById("editInvCustId").value = customerId;
+  document.getElementById("editInvOrigNo").value = rec.receiptNo || "";
+  document.getElementById("editInvNo").value = rec.receiptNo || "";
+  document.getElementById("editInvJobName").value = rec.jobTitle || "";
+  document.getElementById("editInvJobType").value = rec.jobType || "";
+  document.getElementById("editInvDate").value = formatDateISO(rec.issueDate) !== "-" ? formatDateISO(rec.issueDate) : "";
+  document.getElementById("editInvWarranty").value = rec.warrantyText || "";
+  document.getElementById("editInvNote").value = rec.note || "";
+
+  document.getElementById("editInvoiceModal").showModal();
+}
+
+function closeEditInvoiceModal() {
+  document.getElementById("editInvoiceModal").close();
+}
+
+async function handleSaveInvoiceEdit(e) {
+  e.preventDefault();
+
+  const payload = {
+    action: "updateInvoice",
+    customerId: document.getElementById("editInvCustId").value,
+    origReceiptNo: document.getElementById("editInvOrigNo").value,
+    receiptNo: document.getElementById("editInvNo").value.trim(),
+    jobName: document.getElementById("editInvJobName").value.trim(),
+    jobType: document.getElementById("editInvJobType").value.trim(),
+    invoiceDate: document.getElementById("editInvDate").value,
+    warranty: document.getElementById("editInvWarranty").value.trim(),
+    note: document.getElementById("editInvNote").value.trim()
+  };
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json().catch(() => ({}));
+    if (result.status === "error") {
+      throw new Error(result.message || "แก้ไขบิลไม่สำเร็จ");
+    }
+
+    closeEditInvoiceModal();
+    await fetchFromSheet();
+  } catch (err) {
+    alert("แก้ไขบิลไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function deleteInvoice(customerId, receiptNo, btnEl) {
+  const ok = confirm(`ยืนยันการลบบิล "${receiptNo}" ใช่หรือไม่? (ข้อมูลสินค้าในบิลนี้จะถูกลบด้วย)`);
+  if (!ok) return;
+
+  const prevText = btnEl ? btnEl.textContent : "";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "กำลังลบ...";
+  }
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify({
+        action: "deleteInvoice",
+        customerId,
+        receiptNo
+      })
+    });
+    const result = await res.json().catch(() => ({}));
+    if (result.status === "error") {
+      throw new Error(result.message || "ลบบิลไม่สำเร็จ");
+    }
+
+    await fetchFromSheet();
+  } catch (err) {
+    alert("ลบบิลไม่สำเร็จ: " + err.message);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevText;
+    }
+  }
 }
 
 function openEditItemModal(customerId, receiptNo, itemIdx) {
@@ -542,6 +645,7 @@ function renderCustomerDetail(filtered) {
         </div>
       </div>
 
+      <!-- ประวัติการซ่อมบำรุงของลูกค้า -->
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
@@ -569,11 +673,12 @@ function renderCustomerDetail(filtered) {
         ? `<div class="empty-state">ยังไม่มีรายการบิลสำหรับลูกค้ารายนี้</div>`
         : receipts.map(r => {
           const billSrc = getReceiptBillSrc(r);
+          const safeRecNo = escapeAttr(r.receiptNo || "");
           return `
           <div class="invoice-box">
             <div class="invoice-head">
               <div>
-                <strong>เลขที่บิล: ${escapeAttr(r.receiptNo || "-")}</strong>
+                <strong>เลขที่บิล: ${safeRecNo || "-"}</strong>
                 ${r.jobTitle ? `— <span>${escapeAttr(r.jobTitle)}</span>` : ""}
                 ${r.issueDate ? `<span class="pill" style="margin-left:6px;">วันที่: ${formatDateISO(r.issueDate)}</span>` : ""}
               </div>
@@ -581,11 +686,19 @@ function renderCustomerDetail(filtered) {
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <button type="button"
                   class="btn ${billSrc ? "btn-primary" : "btn-secondary"} btn-sm"
-                  onclick="openBillViewer('${safeCustId}', '${escapeAttr(r.receiptNo)}', '${escapeAttr(billSrc)}')">
-                  ${billSrc ? "ดูบิล" : "ดูบิล"}
+                  onclick="openBillViewer('${safeCustId}', '${safeRecNo}', '${escapeAttr(billSrc)}')">
+                  ดูบิล
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm"
+                  onclick="openEditInvoiceModal('${safeCustId}', '${safeRecNo}')">
+                  แก้ไขบิล
+                </button>
+                <button type="button" class="btn btn-sm" style="background:#dc2626;color:#ffffff;"
+                  onclick="deleteInvoice('${safeCustId}', '${safeRecNo}', this)">
+                  ลบบิล
                 </button>
                 <button type="button" class="btn btn-sm" style="background:#0f766e;color:#ffffff;"
-                  onclick="triggerBillScanUpload('${safeCustId}', '${escapeAttr(r.receiptNo)}', this)">
+                  onclick="triggerBillScanUpload('${safeCustId}', '${safeRecNo}', this)">
                   📎 Scan
                 </button>
               </div>
@@ -608,10 +721,10 @@ function renderCustomerDetail(filtered) {
                 </thead>
                 <tbody>
                   ${(r.items || []).map((item, idx) => {
-                    const daysLeft = calcDaysLeft(item.warrantyEnd);
-                    const badge = daysLeft <= WARN_DAYS
-                      ? `<span class="badge-warn">${daysLeft < 0 ? "หมดอายุแล้ว" : `ใกล้หมดอายุ (${daysLeft} วัน)`}</span>`
-                      : `<span class="badge-ok">ปกติ (เหลือ ${daysLeft} วัน)</span>`;
+                    const active = isWarrantyActive(item.warrantyEnd);
+                    const badge = active
+                      ? `<span class="badge-ok">ยังไม่หมดประกัน</span>`
+                      : `<span class="badge-warn">หมดประกัน</span>`;
                     const prodLabel = item.productName || item.productType || item.model || "-";
 
                     return `
@@ -626,7 +739,7 @@ function renderCustomerDetail(filtered) {
                         <td>${escapeAttr(item.note || "-")}</td>
                         <td>
                           <button type="button" class="btn btn-secondary btn-sm"
-                            onclick="openEditItemModal('${safeCustId}', '${escapeAttr(r.receiptNo)}', ${idx})">
+                            onclick="openEditItemModal('${safeCustId}', '${safeRecNo}', ${idx})">
                             แก้ไข
                           </button>
                         </td>
