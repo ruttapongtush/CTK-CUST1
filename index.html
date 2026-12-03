@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <header class="topbar">
@@ -38,7 +38,6 @@
     </section>
   </main>
 
-  <!-- โมดอลเพิ่มบิลใหม่ (Invoice) -->
   <dialog id="addInvoiceModal" class="modal">
     <form method="dialog" onsubmit="handleAddInvoice(event)">
       <h3>เพิ่มบิลใหม่</h3>
@@ -86,7 +85,6 @@
     </form>
   </dialog>
 
-  <!-- โมดอลเพิ่ม/แก้ไข Diagram (PDF) -->
   <dialog id="diagramModal" class="modal">
     <form method="dialog" onsubmit="handleSaveDiagram(event)">
       <h3 id="diagModalTitle">เพิ่ม / แก้ไข Diagram (PDF)</h3>
@@ -111,7 +109,6 @@
     </form>
   </dialog>
 
-  <!-- โมดอลแก้ไขบิล (Invoice) -->
   <dialog id="editInvoiceModal" class="modal">
     <form method="dialog" onsubmit="handleSaveInvoiceEdit(event)">
       <h3>แก้ไขข้อมูลบิล</h3>
@@ -155,7 +152,6 @@
     </form>
   </dialog>
 
-  <!-- โมดอลแก้ไขรายการสินค้าในบิล -->
   <dialog id="editItemModal" class="modal">
     <form method="dialog" onsubmit="handleSaveItemEdit(event)">
       <h3>แก้ไขรายการสินค้า</h3>
@@ -207,7 +203,6 @@
     </form>
   </dialog>
 
-  <!-- โมดอลเปิดดู PDF / รูปบิล / ไฟล์แนบ บนเบราว์เซอร์ -->
   <dialog id="pdfViewerModal" class="modal pdf-modal">
     <div class="pdf-viewer-shell">
       <div class="pdf-viewer-bar">
@@ -221,7 +216,6 @@
     </div>
   </dialog>
 
-  <!-- ตัวเลือกรูปภาพบิล (ซ่อนไว้ เรียกผ่านปุ่ม Scan ของแต่ละ Invoice) -->
   <input
     type="file"
     id="billImageInput"
@@ -231,6 +225,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
