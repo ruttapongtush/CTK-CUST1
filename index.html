@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,6 @@
     <button type="button" class="btn btn-secondary" onclick="fetchFromSheet()">รีเฟรชข้อมูล</button>
   </header>
 
-  <!-- ช่องค้นหาหลัก -->
   <section class="search-bar">
     <input
       type="text"
@@ -25,7 +24,6 @@
     />
   </section>
 
-  <!-- พื้นที่หลัก: ซ้ายรายชื่อลูกค้า / ขวารายละเอียดลูกค้า + บิล + ซ่อมบำรุง -->
   <main class="layout-grid">
     <aside class="customer-sidebar">
       <div class="sidebar-header">
@@ -40,7 +38,6 @@
     </section>
   </main>
 
-  <!-- โมดอลเพิ่ม/แก้ไข Diagram (PDF) -->
   <dialog id="diagramModal" class="modal">
     <form method="dialog" onsubmit="handleSaveDiagram(event)">
       <h3 id="diagModalTitle">เพิ่ม / แก้ไข Diagram (PDF)</h3>
@@ -65,7 +62,6 @@
     </form>
   </dialog>
 
-  <!-- โมดอลเปิดดู PDF / รูปบิล บนเบราว์เซอร์ -->
   <dialog id="pdfViewerModal" class="modal pdf-modal">
     <div class="pdf-viewer-shell">
       <div class="pdf-viewer-bar">
@@ -79,7 +75,6 @@
     </div>
   </dialog>
 
-  <!-- ตัวเลือกรูปภาพบิล (ซ่อนไว้ เรียกผ่านปุ่ม Scan ของแต่ละ Invoice) -->
   <input
     type="file"
     id="billImageInput"
@@ -89,6 +84,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
