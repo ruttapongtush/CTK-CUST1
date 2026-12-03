@@ -53,18 +53,44 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
+function toEmbeddableUrl(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+
+  const driveMatch = s.match(/https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+  }
+
+  const openIdMatch = s.match(/https?:\/\/drive\.google\.com\/open\?id=([^&]+)/);
+  if (openIdMatch && openIdMatch[1]) {
+    return `https://drive.google.com/file/d/${openIdMatch[1]}/preview`;
+  }
+
+  if (
+    s.startsWith("data:") ||
+    s.startsWith("http://") ||
+    s.startsWith("https://") ||
+    s.startsWith("blob:")
+  ) {
+    return s;
+  }
+
+  return s.replace(/^\/+/, "");
+}
+
 function getReceiptBillSrc(receipt) {
   if (!receipt) return "";
   const candidates = [
     receipt.billImage,
+    receipt.scanFile,
     receipt.billUrl,
     receipt.receiptImage,
     receipt.receiptUrl,
     receipt.image,
     receipt.file,
     receipt.fileUrl,
-    receipt.attachment,
-    receipt.pdfUrl
+    receipt.attachment
   ];
   for (const val of candidates) {
     if (typeof val === "string" && val.trim() !== "") {
@@ -75,16 +101,13 @@ function getReceiptBillSrc(receipt) {
 }
 
 function openPdfViewer(rawPath, title = "Diagram (PDF)") {
-  const cleanPath = String(rawPath || "").trim();
-  if (!cleanPath) return;
+  const cleanRaw = String(rawPath || "").trim();
+  if (!cleanRaw) return;
 
-  const isDataOrUrl =
-    cleanPath.startsWith("data:") ||
-    cleanPath.startsWith("http://") ||
-    cleanPath.startsWith("https://") ||
-    cleanPath.startsWith("blob:");
-
-  const targetSrc = isDataOrUrl ? cleanPath : cleanPath.replace(/^\/+/, "");
+  const embedSrc = toEmbeddableUrl(cleanRaw);
+  const extHref = cleanRaw.startsWith("data:") || cleanRaw.startsWith("blob:")
+    ? cleanRaw
+    : (cleanRaw.startsWith("http://") || cleanRaw.startsWith("https://") ? cleanRaw : cleanRaw.replace(/^\/+/, ""));
 
   const modal = document.getElementById("pdfViewerModal");
   const iframe = document.getElementById("pdfIframe");
@@ -92,8 +115,8 @@ function openPdfViewer(rawPath, title = "Diagram (PDF)") {
   const extLink = document.getElementById("pdfExternalLink");
 
   if (titleEl) titleEl.textContent = title;
-  if (extLink) extLink.href = targetSrc;
-  if (iframe) iframe.src = targetSrc;
+  if (extLink) extLink.href = extHref;
+  if (iframe) iframe.src = embedSrc;
   if (modal) modal.showModal();
 }
 
@@ -113,7 +136,7 @@ function triggerBillScanUpload(customerId, receiptNo, btnEl) {
   }
 }
 
-function compressImageToDataUrl(file, maxWidth = 1200, quality = 0.72) {
+function compressImageToDataUrl(file, maxWidth = 1400, quality = 0.75) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("อ่านไฟล์รูปภาพไม่สำเร็จ"));
@@ -156,7 +179,7 @@ async function handleBillImageSelected(event) {
   try {
     const imageDataUrl = await compressImageToDataUrl(file);
 
-    await fetch(API_URL, {
+    const res = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       redirect: "follow",
@@ -167,6 +190,11 @@ async function handleBillImageSelected(event) {
         billImage: imageDataUrl
       })
     });
+
+    const result = await res.json().catch(() => ({}));
+    if (result.status === "error") {
+      throw new Error(result.message || "อัปโหลดไม่สำเร็จ");
+    }
 
     await fetchFromSheet();
   } catch (err) {
@@ -180,7 +208,7 @@ async function handleBillImageSelected(event) {
 
 function openBillViewer(customerId, receiptNo, billSrc) {
   if (!billSrc) {
-    alert("บิลนี้ยังไม่มีรูปภาพที่บันทึกไว้ สามารถกดปุ่ม Scan เพื่อเพิ่มรูปบิลได้เลยครับ");
+    alert("บิลนี้ยังไม่มีรูปบิลหรือไฟล์แนบ กดปุ่ม Scan เพื่อเพิ่มรูปบิลได้เลยครับ");
     return;
   }
   openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
@@ -486,12 +514,11 @@ function renderCustomerDetail(filtered) {
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                ${billSrc
-                  ? `<button type="button" class="btn btn-primary btn-sm"
-                      onclick="openBillViewer('${safeCustId}', '${escapeAttr(r.receiptNo)}', '${escapeAttr(billSrc)}')">
-                      ดูบิล
-                    </button>`
-                  : `<span style="font-size:12px;color:#94a3b8;">ไม่มีบิล</span>`}
+                <button type="button"
+                  class="btn ${billSrc ? "btn-primary" : "btn-secondary"} btn-sm"
+                  onclick="openBillViewer('${safeCustId}', '${escapeAttr(r.receiptNo)}', '${escapeAttr(billSrc)}')">
+                  ${billSrc ? "ดูบิล" : "ดูบิล"}
+                </button>
                 <button type="button" class="btn btn-sm" style="background:#0f766e;color:#ffffff;"
                   onclick="triggerBillScanUpload('${safeCustId}', '${escapeAttr(r.receiptNo)}', this)">
                   📎 Scan
