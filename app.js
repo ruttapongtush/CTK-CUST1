@@ -391,7 +391,7 @@ function openEditItemModal(customerId, receiptNo, itemIdx) {
   document.getElementById("editItemIp").value = item.ip || "";
   document.getElementById("editItemWarranty").value = item.warrantyText || formatDateISO(item.warrantyEnd);
   document.getElementById("editItemPrice").value = Number(item.price || 0);
-  document.getElementById("editItemDistributor").value = item.distributor || "";
+  document.getElementById("editItemDistributor").value = item.Distributor || "";
   document.getElementById("editItemNote").value = item.note || "";
 
   document.getElementById("editItemModal").showModal();
@@ -416,7 +416,7 @@ async function handleSaveItemEdit(e) {
     ip: document.getElementById("editItemIp").value.trim(),
     warranty: document.getElementById("editItemWarranty").value.trim(),
     price: Number(document.getElementById("editItemPrice").value) || 0,
-    distributor: document.getElementById("editItemDistributor").value.trim(),
+    Distributor: document.getElementById("editItemDistributor").value.trim(),
     remark: document.getElementById("editItemNote").value.trim()
   };
 
@@ -508,7 +508,7 @@ function getFilteredCustomers() {
         String(item.model || "").toLowerCase().includes(kw) ||
         String(item.serialNo || "").toLowerCase().includes(kw) ||
         String(item.ip || "").toLowerCase().includes(kw) ||
-        String(item.distributor || "").toLowerCase().includes(kw) ||
+        String(item.Distributor || "").toLowerCase().includes(kw) ||
         String(item.note || "").toLowerCase().includes(kw)
       )
     );
@@ -802,7 +802,7 @@ function renderCustomerDetail(filtered) {
                         <td><code>${escapeAttr(item.ip || "-")}</code></td>
                         <td>${formatDateISO(item.warrantyEnd)}<br/>${badge}</td>
                         <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
-                        <td>${escapeAttr(item.distributor || "-")}</td>
+                        <td>${escapeAttr(item.Distributor || "-")}</td>
                         <td>${escapeAttr(item.note || "-")}</td>
                         <td>
                           <button type="button" class="btn btn-secondary btn-sm"
