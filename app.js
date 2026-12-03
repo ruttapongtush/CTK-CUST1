@@ -20,7 +20,6 @@ function parseCleanDate(val) {
     return new Date(y, Number(isoMatch[2]) - 1, Number(isoMatch[3]));
   }
 
-  // รองรับทั้ง D/M/YYYY และ YYYY/M/D (แปลง พ.ศ. > 2400 เป็น ค.ศ.)
   const slashParts = s.split("/").map(p => p.trim());
   if (slashParts.length === 3 && slashParts.every(p => /^\d+$/.test(p))) {
     let day, month, year;
@@ -233,7 +232,6 @@ function openBillViewer(customerId, receiptNo, billSrc) {
   openPdfViewer(billSrc, `บิล ${receiptNo || customerId}`);
 }
 
-// เพิ่มบิลใหม่
 function openAddInvoiceModal(customerId, customerName) {
   document.getElementById("addInvCustId").value = customerId;
   document.getElementById("addInvCustLabel").value = `${customerName} (${customerId})`;
@@ -285,7 +283,6 @@ async function handleAddInvoice(e) {
   }
 }
 
-// แก้ไขบิล และลบบิล
 function openEditInvoiceModal(customerId, receiptNo) {
   const cust = customersData.find(c => c.customerId === customerId);
   const rec = (cust?.receipts || []).find(r => r.receiptNo === receiptNo);
@@ -710,7 +707,6 @@ function renderCustomerDetail(filtered) {
         </div>
       </div>
 
-      <!-- ประวัติการซ่อมบำรุงของลูกค้า -->
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
