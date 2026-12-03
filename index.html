@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,6 @@
     <button type="button" class="btn btn-secondary" onclick="fetchFromSheet()">รีเฟรชข้อมูล</button>
   </header>
 
-  <!-- ช่องค้นหาหลัก -->
   <section class="search-bar">
     <input
       type="text"
@@ -25,7 +24,6 @@
     />
   </section>
 
-  <!-- พื้นที่หลัก: ซ้ายรายชื่อลูกค้า / ขวารายละเอียดลูกค้า + บิล + ซ่อมบำรุง -->
   <main class="layout-grid">
     <aside class="customer-sidebar">
       <div class="sidebar-header">
@@ -61,6 +59,50 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" onclick="closeDiagramModal()">ยกเลิก</button>
         <button type="submit" class="btn btn-primary">บันทึก Diagram</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- โมดอลแก้ไขบิล (Invoice) -->
+  <dialog id="editInvoiceModal" class="modal">
+    <form method="dialog" onsubmit="handleSaveInvoiceEdit(event)">
+      <h3>แก้ไขข้อมูลบิล</h3>
+      <input type="hidden" id="editInvCustId" />
+      <input type="hidden" id="editInvOrigNo" />
+
+      <div class="form-group">
+        <label>เลขที่บิล (InvoiceNO)</label>
+        <input type="text" id="editInvNo" required />
+      </div>
+
+      <div class="form-group">
+        <label>ชื่องาน (JobName)</label>
+        <input type="text" id="editInvJobName" />
+      </div>
+
+      <div class="form-group">
+        <label>ประเภทงาน (JobType)</label>
+        <input type="text" id="editInvJobType" />
+      </div>
+
+      <div class="form-group">
+        <label>วันที่ออกบิล (InvoiceDate)</label>
+        <input type="date" id="editInvDate" />
+      </div>
+
+      <div class="form-group">
+        <label>การรับประกัน (Warranty)</label>
+        <input type="text" id="editInvWarranty" placeholder="เช่น 1Y, 3Y" />
+      </div>
+
+      <div class="form-group">
+        <label>หมายเหตุ (Note)</label>
+        <input type="text" id="editInvNote" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeEditInvoiceModal()">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกบิล</button>
       </div>
     </form>
   </dialog>
@@ -141,6 +183,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
