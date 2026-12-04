@@ -815,6 +815,14 @@ function renderCustomerDetail(filtered) {
               </button>`
             : `<span class="pill">ยังไม่มี Diagram ลูกค้า</span>`}
         </div>
+        function formatDateDMY(val) {
+  const dt = parseCleanDate(val);
+  if (!dt) return "-";
+  const d = String(dt.getDate()).padStart(2, "0");
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const y = dt.getFullYear(); // หากต้องการปี พ.ศ. ให้ใช้ dt.getFullYear() + 543
+  return `${d}/${m}/${y}`;
+}
       </div>
 
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
