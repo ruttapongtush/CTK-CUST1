@@ -1,5 +1,5 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbziGhvpuP0QmvRBswNNjBFpSfVkP_97yXKwXjLGkIVlNq6DLZzZsc4mYM7E5BRd6FgN/exec";
-const FIXIMAGE_BASE_URL = "https://ruttapongtush.github.io/CTK-CUST1/Fiximage/";
+const REPO_PAGES_BASE = "https://ruttapongtush.github.io/CTK-CUST1/";
 
 let customersData = [];
 let selectedCustomerId = null;
@@ -94,13 +94,45 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
-function resolveFiximageUrl(imgVal) {
+function normalizeCustFolder(customerId) {
+  const clean = String(customerId || "").trim().toLowerCase();
+  return clean || "common";
+}
+
+function resolveFiximageUrl(imgVal, customerId = "") {
   const s = String(imgVal || "").trim();
   if (!s) return "";
   if (/^https?:\/\//i.test(s)) return s;
-  const cleanName = s.replace(/^(\.\/|\/)?Fiximage\//i, "").split("/").pop();
-  if (!cleanName) return "";
-  return `${FIXIMAGE_BASE_URL}${encodeURIComponent(cleanName)}`;
+
+  const cleaned = s.replace(/^(\.\/|\/)+/, "");
+  if (/^Fiximage\//i.test(cleaned)) {
+    const parts = cleaned.split("/");
+    const encoded = parts.map((p, idx) => (idx === 0 ? "Fiximage" : encodeURIComponent(p))).join("/");
+    return `${REPO_PAGES_BASE}${encoded}`;
+  }
+
+  const folder = normalizeCustFolder(customerId);
+  const fileName = cleaned.split("/").pop();
+  if (!fileName) return "";
+  return `${REPO_PAGES_BASE}Fiximage/${encodeURIComponent(folder)}/${encodeURIComponent(fileName)}`;
+}
+
+function resolveDiagramUrl(diagVal, customerId = "") {
+  const s = String(diagVal || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+
+  const cleaned = s.replace(/^(\.\/|\/)+/, "");
+  if (/^Diagram\//i.test(cleaned)) {
+    const parts = cleaned.split("/");
+    const encoded = parts.map((p, idx) => (idx === 0 ? "Diagram" : encodeURIComponent(p))).join("/");
+    return `${REPO_PAGES_BASE}${encoded}`;
+  }
+
+  const folder = normalizeCustFolder(customerId);
+  const fileName = cleaned.split("/").pop();
+  if (!fileName) return "";
+  return `${REPO_PAGES_BASE}Diagram/${encodeURIComponent(folder)}/${encodeURIComponent(fileName)}`;
 }
 
 function toEmbeddableUrl(rawUrl) {
@@ -178,12 +210,25 @@ function closePdfViewer() {
 }
 
 function openFiximageModal(customerId, logId, detail, currentImage) {
+  const folder = normalizeCustFolder(customerId);
   document.getElementById("fixImgCustId").value = customerId || "";
   document.getElementById("fixImgLogId").value = logId || "";
   document.getElementById("fixImgDetail").value = detail || "";
   document.getElementById("fixImgTargetLabel").value = detail || "-";
-  const rawName = String(currentImage || "").trim().replace(/^(\.\/|\/)?Fiximage\//i, "").split("/").pop();
-  document.getElementById("fixImgFileName").value = rawName || "";
+
+  const rawClean = String(currentImage || "").trim().replace(/^(\.\/|\/)+/, "");
+  let displayVal = `Fiximage/${folder}/`;
+  if (rawClean) {
+    if (/^https?:\/\//i.test(rawClean)) {
+      const idx = rawClean.indexOf("Fiximage/");
+      displayVal = idx !== -1 ? decodeURIComponent(rawClean.slice(idx)) : rawClean;
+    } else if (/^Fiximage\//i.test(rawClean)) {
+      displayVal = rawClean;
+    } else {
+      displayVal = `Fiximage/${folder}/${rawClean.split("/").pop()}`;
+    }
+  }
+  document.getElementById("fixImgFileName").value = displayVal;
   document.getElementById("fiximageModal").showModal();
 }
 
@@ -193,12 +238,15 @@ function closeFiximageModal() {
 
 async function handleSaveFiximage(e) {
   e.preventDefault();
+  const rawInput = document.getElementById("fixImgFileName").value.trim();
+  const cleanImageVal = /^Fiximage\/[^/]+\/$/i.test(rawInput) ? "" : rawInput;
+
   const payload = {
     action: "updateMaintenanceImage",
     customerId: document.getElementById("fixImgCustId").value.trim(),
     logId: document.getElementById("fixImgLogId").value.trim(),
     detail: document.getElementById("fixImgDetail").value.trim(),
-    image: document.getElementById("fixImgFileName").value.trim()
+    image: cleanImageVal
   };
 
   try {
@@ -599,11 +647,14 @@ function renderCustomerList(filtered) {
 }
 
 function openDiagramModal(scope, customerId, customerName, receiptNo = "", currentPdf = "") {
+  const folder = normalizeCustFolder(customerId);
   document.getElementById("diagScope").value = scope;
   document.getElementById("diagCustomerId").value = customerId;
   document.getElementById("diagReceiptNo").value = receiptNo;
   document.getElementById("diagTargetLabel").value = `${customerName} (ผังรวมลูกค้า)`;
-  document.getElementById("diagPdfUrl").value = currentPdf || "";
+
+  const cleanPdf = String(currentPdf || "").trim().replace(/^(\.\/|\/)+/, "");
+  document.getElementById("diagPdfUrl").value = cleanPdf || `Diagram/${folder}/`;
   document.getElementById("diagramModal").showModal();
 }
 
@@ -616,8 +667,13 @@ async function handleSaveDiagram(e) {
   const scope = document.getElementById("diagScope").value;
   const customerId = document.getElementById("diagCustomerId").value;
   const receiptNo = document.getElementById("diagReceiptNo").value;
-  const diagramPdf = document.getElementById("diagPdfUrl").value.trim().replace(/^\/+/, "");
-  if (!diagramPdf) return;
+  const rawInput = document.getElementById("diagPdfUrl").value.trim().replace(/^(\.\/|\/)+/, "");
+  if (!rawInput || /^Diagram\/[^/]+\/$/i.test(rawInput)) return;
+
+  const folder = normalizeCustFolder(customerId);
+  const diagramPdf = /^https?:\/\//i.test(rawInput) || /^Diagram\//i.test(rawInput)
+    ? rawInput
+    : `Diagram/${folder}/${rawInput.split("/").pop()}`;
 
   try {
     await postAction({
@@ -727,6 +783,7 @@ function renderCustomerDetail(filtered) {
   const safeCustName = escapeAttr(current.customerName || "");
   const custLogs = getCustomerMaintenanceLogs(current);
   const todayStr = formatDateISO(new Date());
+  const resolvedMasterDiag = resolveDiagramUrl(current.masterDiagramPdf, current.customerId);
 
   panel.innerHTML = `
     <div class="card">
@@ -751,9 +808,9 @@ function renderCustomerDetail(filtered) {
             onclick="openDiagramModal('customer', '${safeCustId}', '${safeCustName}', '', '${escapeAttr(current.masterDiagramPdf || "")}')">
             + เพิ่ม/แก้ Diagram (PDF)
           </button>
-          ${current.masterDiagramPdf
+          ${resolvedMasterDiag
             ? `<button type="button" class="btn btn-success btn-sm"
-                onclick="openPdfViewer('${escapeAttr(current.masterDiagramPdf)}', '${safeCustName} — ผังลูกค้า (PDF)')">
+                onclick="openPdfViewer('${escapeAttr(resolvedMasterDiag)}', '${safeCustName} — ผังลูกค้า (PDF)')">
                 เปิดผังลูกค้า (PDF)
               </button>`
             : `<span class="pill">ยังไม่มี Diagram ลูกค้า</span>`}
@@ -778,7 +835,7 @@ function renderCustomerDetail(filtered) {
           ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
               ${custLogs.map(m => {
-                const fixImgUrl = resolveFiximageUrl(m.image);
+                const fixImgUrl = resolveFiximageUrl(m.image, current.customerId);
                 const safeDate = escapeAttr(formatDateISO(m.date));
                 const safeDetail = escapeAttr(m.detail);
                 const safeLogId = escapeAttr(m.logId || "");
