@@ -360,7 +360,7 @@ function openAddInvoiceModal(customerId, customerName) {
   document.getElementById("addInvNo").value = "";
   document.getElementById("addInvJobName").value = "";
   document.getElementById("addInvJobType").value = "";
-  document.getElementById("addInvDate").value = formatDateISO(new Date());
+  document.getElementById("addInvDate").value = formatDateDMY(new Date());
   document.getElementById("addInvWarranty").value = "";
   document.getElementById("addInvNote").value = "";
   document.getElementById("addInvoiceModal").showModal();
@@ -373,13 +373,16 @@ function closeAddInvoiceModal() {
 async function handleAddInvoice(e) {
   e.preventDefault();
 
+  const rawDate = document.getElementById("addInvDate").value.trim();
+  const isoDate = rawDate ? formatDateISO(rawDate) : "";
+
   const payload = {
     action: "addInvoice",
     customerId: document.getElementById("addInvCustId").value,
     receiptNo: document.getElementById("addInvNo").value.trim(),
     jobName: document.getElementById("addInvJobName").value.trim(),
     jobType: document.getElementById("addInvJobType").value.trim(),
-    invoiceDate: document.getElementById("addInvDate").value,
+    invoiceDate: isoDate !== "-" ? isoDate : "",
     warranty: document.getElementById("addInvWarranty").value.trim(),
     note: document.getElementById("addInvNote").value.trim()
   };
@@ -445,12 +448,14 @@ function openEditInvoiceModal(customerId, receiptNo) {
   const rec = (cust?.receipts || []).find(r => r.receiptNo === receiptNo);
   if (!rec) return;
 
+  const dmyDate = formatDateDMY(rec.issueDate);
+
   document.getElementById("editInvCustId").value = customerId;
   document.getElementById("editInvOrigNo").value = rec.receiptNo || "";
   document.getElementById("editInvNo").value = rec.receiptNo || "";
   document.getElementById("editInvJobName").value = rec.jobTitle || "";
   document.getElementById("editInvJobType").value = rec.jobType || "";
-  document.getElementById("editInvDate").value = formatDateISO(rec.issueDate) !== "-" ? formatDateISO(rec.issueDate) : "";
+  document.getElementById("editInvDate").value = dmyDate !== "-" ? dmyDate : "";
   document.getElementById("editInvWarranty").value = rec.warrantyText || "";
   document.getElementById("editInvNote").value = rec.note || "";
 
@@ -464,6 +469,9 @@ function closeEditInvoiceModal() {
 async function handleSaveInvoiceEdit(e) {
   e.preventDefault();
 
+  const rawDate = document.getElementById("editInvDate").value.trim();
+  const isoDate = rawDate ? formatDateISO(rawDate) : "";
+
   const payload = {
     action: "updateInvoice",
     customerId: document.getElementById("editInvCustId").value,
@@ -471,7 +479,7 @@ async function handleSaveInvoiceEdit(e) {
     receiptNo: document.getElementById("editInvNo").value.trim(),
     jobName: document.getElementById("editInvJobName").value.trim(),
     jobType: document.getElementById("editInvJobType").value.trim(),
-    invoiceDate: document.getElementById("editInvDate").value,
+    invoiceDate: isoDate !== "-" ? isoDate : "",
     warranty: document.getElementById("editInvWarranty").value.trim(),
     note: document.getElementById("editInvNote").value.trim()
   };
@@ -517,6 +525,8 @@ function openEditItemModal(customerId, receiptNo, itemIdx) {
   const item = (rec?.items || [])[itemIdx];
   if (!item) return;
 
+  const dmyWarranty = formatDateDMY(item.warrantyEnd);
+
   document.getElementById("editItemCustId").value = customerId;
   document.getElementById("editItemReceiptNo").value = receiptNo;
   document.getElementById("editItemIndex").value = String(itemIdx);
@@ -526,7 +536,7 @@ function openEditItemModal(customerId, receiptNo, itemIdx) {
   document.getElementById("editItemProductName").value = item.productName || item.model || "";
   document.getElementById("editItemSerialNo").value = item.serialNo || "";
   document.getElementById("editItemIp").value = item.ip || "";
-  document.getElementById("editItemWarranty").value = item.warrantyText || formatDateISO(item.warrantyEnd);
+  document.getElementById("editItemWarranty").value = item.warrantyText || (dmyWarranty !== "-" ? dmyWarranty : "");
   document.getElementById("editItemPrice").value = Number(item.price || 0);
   document.getElementById("editItemDistributor").value = item.distributor || "";
   document.getElementById("editItemNote").value = item.note || "";
