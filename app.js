@@ -766,7 +766,7 @@ function getCustomerMaintenanceLogs(customer) {
 }
 
 function renderCustomerDetail(filtered) {
-  const panel = document.getElementById("customerDetailPanel");
+  const safeDate = escapeAttr(formatDateDMY(m.date));
   if (!panel) return;
 
   if (filtered.length === 0) {
