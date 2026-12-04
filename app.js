@@ -4,6 +4,28 @@ let customersData = [];
 let selectedCustomerId = null;
 let pendingBillUpload = { customerId: "", receiptNo: "", btnEl: null };
 
+async function postAction(payload) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    redirect: "follow",
+    body: JSON.stringify(payload)
+  });
+
+  const text = await res.text();
+  let result = {};
+  try {
+    result = JSON.parse(text);
+  } catch {
+    throw new Error("คำตอบจาก Apps Script ไม่ใช่ JSON: " + text.slice(0, 120));
+  }
+
+  if (result.status === "error") {
+    throw new Error(result.message || "ดำเนินการไม่สำเร็จ");
+  }
+  return result;
+}
+
 function parseCleanDate(val) {
   if (!val) return null;
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
@@ -196,24 +218,12 @@ async function handleBillImageSelected(event) {
 
   try {
     const imageDataUrl = await compressImageToDataUrl(file);
-
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify({
-        action: "updateReceiptImage",
-        customerId,
-        receiptNo,
-        billImage: imageDataUrl
-      })
+    await postAction({
+      action: "updateReceiptImage",
+      customerId,
+      receiptNo,
+      billImage: imageDataUrl
     });
-
-    const result = await res.json().catch(() => ({}));
-    if (result.status === "error") {
-      throw new Error(result.message || "อัปโหลดไม่สำเร็จ");
-    }
-
     await fetchFromSheet();
   } catch (err) {
     alert("อัปโหลดรูปบิลไม่สำเร็จ: " + err.message);
@@ -265,21 +275,56 @@ async function handleAddInvoice(e) {
   if (!payload.receiptNo) return;
 
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify(payload)
-    });
-    const result = await res.json().catch(() => ({}));
-    if (result.status === "error") {
-      throw new Error(result.message || "เพิ่มบิลไม่สำเร็จ");
-    }
-
+    await postAction(payload);
     closeAddInvoiceModal();
     await fetchFromSheet();
   } catch (err) {
     alert("เพิ่มบิลไม่สำเร็จ: " + err.message);
+  }
+}
+
+function openAddItemModal(customerId, receiptNo) {
+  document.getElementById("addItemCustId").value = customerId;
+  document.getElementById("addItemReceiptNo").value = receiptNo;
+  document.getElementById("addItemReceiptLabel").value = receiptNo;
+  document.getElementById("addItemProductName").value = "";
+  document.getElementById("addItemSerialNo").value = "";
+  document.getElementById("addItemIp").value = "";
+  document.getElementById("addItemWarranty").value = "";
+  document.getElementById("addItemPrice").value = "0";
+  document.getElementById("addItemDistributor").value = "";
+  document.getElementById("addItemNote").value = "";
+  document.getElementById("addItemModal").showModal();
+}
+
+function closeAddItemModal() {
+  document.getElementById("addItemModal").close();
+}
+
+async function handleAddItem(e) {
+  e.preventDefault();
+
+  const payload = {
+    action: "addInvoiceItem",
+    customerId: document.getElementById("addItemCustId").value,
+    receiptNo: document.getElementById("addItemReceiptNo").value,
+    productName: document.getElementById("addItemProductName").value.trim(),
+    serialNo: document.getElementById("addItemSerialNo").value.trim(),
+    ip: document.getElementById("addItemIp").value.trim(),
+    warranty: document.getElementById("addItemWarranty").value.trim(),
+    price: Number(document.getElementById("addItemPrice").value) || 0,
+    distributor: document.getElementById("addItemDistributor").value.trim(),
+    remark: document.getElementById("addItemNote").value.trim()
+  };
+
+  if (!payload.productName) return;
+
+  try {
+    await postAction(payload);
+    closeAddItemModal();
+    await fetchFromSheet();
+  } catch (err) {
+    alert("เพิ่มรายการสินค้าไม่สำเร็จ: " + err.message);
   }
 }
 
@@ -320,17 +365,7 @@ async function handleSaveInvoiceEdit(e) {
   };
 
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify(payload)
-    });
-    const result = await res.json().catch(() => ({}));
-    if (result.status === "error") {
-      throw new Error(result.message || "แก้ไขบิลไม่สำเร็จ");
-    }
-
+    await postAction(payload);
     closeEditInvoiceModal();
     await fetchFromSheet();
   } catch (err) {
@@ -349,21 +384,11 @@ async function deleteInvoice(customerId, receiptNo, btnEl) {
   }
 
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify({
-        action: "deleteInvoice",
-        customerId,
-        receiptNo
-      })
+    await postAction({
+      action: "deleteInvoice",
+      customerId,
+      receiptNo
     });
-    const result = await res.json().catch(() => ({}));
-    if (result.status === "error") {
-      throw new Error(result.message || "ลบบิลไม่สำเร็จ");
-    }
-
     await fetchFromSheet();
   } catch (err) {
     alert("ลบบิลไม่สำเร็จ: " + err.message);
@@ -391,7 +416,7 @@ function openEditItemModal(customerId, receiptNo, itemIdx) {
   document.getElementById("editItemIp").value = item.ip || "";
   document.getElementById("editItemWarranty").value = item.warrantyText || formatDateISO(item.warrantyEnd);
   document.getElementById("editItemPrice").value = Number(item.price || 0);
-  document.getElementById("editItemDistributor").value = item.Distributor || "";
+  document.getElementById("editItemDistributor").value = item.distributor || "";
   document.getElementById("editItemNote").value = item.note || "";
 
   document.getElementById("editItemModal").showModal();
@@ -416,22 +441,12 @@ async function handleSaveItemEdit(e) {
     ip: document.getElementById("editItemIp").value.trim(),
     warranty: document.getElementById("editItemWarranty").value.trim(),
     price: Number(document.getElementById("editItemPrice").value) || 0,
-    Distributor: document.getElementById("editItemDistributor").value.trim(),
+    distributor: document.getElementById("editItemDistributor").value.trim(),
     remark: document.getElementById("editItemNote").value.trim()
   };
 
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify(payload)
-    });
-    const result = await res.json().catch(() => ({}));
-    if (result.status === "error") {
-      throw new Error(result.message || "บันทึกการแก้ไขไม่สำเร็จ");
-    }
-
+    await postAction(payload);
     closeEditItemModal();
     await fetchFromSheet();
   } catch (err) {
@@ -508,7 +523,7 @@ function getFilteredCustomers() {
         String(item.model || "").toLowerCase().includes(kw) ||
         String(item.serialNo || "").toLowerCase().includes(kw) ||
         String(item.ip || "").toLowerCase().includes(kw) ||
-        String(item.Distributor || "").toLowerCase().includes(kw) ||
+        String(item.distributor || "").toLowerCase().includes(kw) ||
         String(item.note || "").toLowerCase().includes(kw)
       )
     );
@@ -562,18 +577,12 @@ async function handleSaveDiagram(e) {
   if (!diagramPdf) return;
 
   try {
-    await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify({
-        action: scope === "receipt" ? "updateReceiptDiagram" : "updateCustomerDiagram",
-        customerId,
-        receiptNo,
-        diagramPdf
-      })
+    await postAction({
+      action: scope === "receipt" ? "updateReceiptDiagram" : "updateCustomerDiagram",
+      customerId,
+      receiptNo,
+      diagramPdf
     });
-
     closeDiagramModal();
     await fetchFromSheet();
   } catch (err) {
@@ -597,21 +606,16 @@ async function addCustomerMaintenance(customerId, btnEl) {
   btnEl.textContent = "กำลังบันทึก...";
 
   try {
-    await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
-      body: JSON.stringify({
-        action: "addMaintenance",
-        customerId,
-        receiptNo: "",
-        itemId: "",
-        productName: "",
-        serialNo: "",
-        ip: "",
-        date: dateVal,
-        detail: detailVal
-      })
+    await postAction({
+      action: "addMaintenance",
+      customerId,
+      receiptNo: "",
+      itemId: "",
+      productName: "",
+      serialNo: "",
+      ip: "",
+      date: dateVal,
+      detail: detailVal
     });
 
     if (detailEl) detailEl.value = "";
@@ -751,6 +755,10 @@ function renderCustomerDetail(filtered) {
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-primary btn-sm"
+                  onclick="openAddItemModal('${safeCustId}', '${safeRecNo}')">
+                  + เพิ่มสินค้า
+                </button>
                 <button type="button"
                   class="btn ${billSrc ? "btn-primary" : "btn-secondary"} btn-sm"
                   onclick="openBillViewer('${safeCustId}', '${safeRecNo}', '${escapeAttr(billSrc)}')">
@@ -775,6 +783,7 @@ function renderCustomerDetail(filtered) {
               <table>
                 <thead>
                   <tr>
+                    <th>จัดการ</th>
                     <th>สินค้า</th>
                     <th>Model</th>
                     <th>S/N</th>
@@ -783,7 +792,6 @@ function renderCustomerDetail(filtered) {
                     <th>ราคา</th>
                     <th>Distributor</th>
                     <th>หมายเหตุ</th>
-                    <th>จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -796,20 +804,20 @@ function renderCustomerDetail(filtered) {
 
                     return `
                       <tr>
-                        <td>${escapeAttr(prodLabel)}</td>
-                        <td>${escapeAttr(item.model || "-")}</td>
-                        <td>${escapeAttr(item.serialNo || "-")}</td>
-                        <td><code>${escapeAttr(item.ip || "-")}</code></td>
-                        <td>${formatDateISO(item.warrantyEnd)}<br/>${badge}</td>
-                        <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
-                        <td>${escapeAttr(item.Distributor || "-")}</td>
-                        <td>${escapeAttr(item.note || "-")}</td>
                         <td>
                           <button type="button" class="btn btn-secondary btn-sm"
                             onclick="openEditItemModal('${safeCustId}', '${safeRecNo}', ${idx})">
                             แก้ไข
                           </button>
                         </td>
+                        <td>${escapeAttr(prodLabel)}</td>
+                        <td>${escapeAttr(item.model || "-")}</td>
+                        <td>${escapeAttr(item.serialNo || "-")}</td>
+                        <td><code>${escapeAttr(item.ip || "-")}</code></td>
+                        <td>${formatDateISO(item.warrantyEnd)}<br/>${badge}</td>
+                        <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
+                        <td>${escapeAttr(item.distributor || "-")}</td>
+                        <td>${escapeAttr(item.note || "-")}</td>
                       </tr>
                     `;
                   }).join("")}
