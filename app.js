@@ -3,7 +3,19 @@ const REPO_PAGES_BASE = "https://ruttapongtush.github.io/CTK-CUST1/";
 
 let customersData = [];
 let selectedCustomerId = null;
+let activeFilterMode = "all";
 let pendingBillUpload = { customerId: "", receiptNo: "", btnEl: null };
+
+function setFilterMode(mode, btnEl) {
+  activeFilterMode = mode || "all";
+  document.querySelectorAll("#filterPills .filter-pill").forEach(btn => {
+    btn.classList.remove("active");
+  });
+  if (btnEl) {
+    btnEl.classList.add("active");
+  }
+  renderAll();
+}
 
 async function postAction(payload) {
   const res = await fetch(API_URL, {
@@ -75,6 +87,15 @@ function formatDateISO(val) {
   const m = String(dt.getMonth() + 1).padStart(2, "0");
   const d = String(dt.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function formatDateDMY(val) {
+  const dt = parseCleanDate(val);
+  if (!dt) return "-";
+  const d = String(dt.getDate()).padStart(2, "0");
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const y = dt.getFullYear();
+  return `${d}/${m}/${y}`;
 }
 
 function isWarrantyActive(endDateVal) {
@@ -593,11 +614,65 @@ function selectCustomer(customerId) {
   renderAll();
 }
 
+function getCustomerMaintenanceLogs(customer) {
+  const all = [];
+  const seen = new Set();
+
+  const pushUnique = (m) => {
+    if (!m) return;
+    const cleanDetail = String(m.detail || "").trim();
+    if (!cleanDetail || cleanDetail === "-") return;
+    if (/GMT[+-]\d+|Indochina Time/i.test(cleanDetail)) return;
+    const cleanDate = formatDateISO(m.date);
+    const key = `${cleanDate}|${cleanDetail}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      all.push({
+        logId: String(m.logId || "").trim(),
+        date: cleanDate,
+        detail: cleanDetail,
+        image: String(m.image || "").trim()
+      });
+    }
+  };
+
+  if (Array.isArray(customer.maintenance)) {
+    customer.maintenance.forEach(pushUnique);
+  }
+  (customer.receipts || []).forEach(r => {
+    if (Array.isArray(r.maintenance)) {
+      r.maintenance.forEach(pushUnique);
+    }
+    (r.items || []).forEach(item => {
+      if (Array.isArray(item.maintenance)) {
+        item.maintenance.forEach(pushUnique);
+      }
+    });
+  });
+
+  return all.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
+function customerMatchesMode(c, mode) {
+  if (!mode || mode === "all") return true;
+  if (mode === "has_fiximage") {
+    return getCustomerMaintenanceLogs(c).some(m => String(m.image || "").trim() !== "");
+  }
+  if (mode === "expired_warranty") {
+    return (c.receipts || []).some(r =>
+      (r.items || []).some(item => item.warrantyEnd && !isWarrantyActive(item.warrantyEnd))
+    );
+  }
+  return true;
+}
+
 function getFilteredCustomers() {
   const kw = (document.getElementById("globalSearch")?.value || "").trim().toLowerCase();
-  if (!kw) return customersData;
 
   return customersData.filter(c => {
+    if (!customerMatchesMode(c, activeFilterMode)) return false;
+    if (!kw) return true;
+
     const hitCustomer =
       String(c.customerId || "").toLowerCase().includes(kw) ||
       String(c.customerName || "").toLowerCase().includes(kw) ||
@@ -630,7 +705,7 @@ function renderCustomerList(filtered) {
   if (!listEl) return;
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">ไม่พบลูกค้าที่ตรงกับคำค้นหา</div>`;
+    listEl.innerHTML = `<div class="empty-state">ไม่พบลูกค้าที่ตรงกับคำค้นหาหรือตัวกรอง</div>`;
     return;
   }
 
@@ -726,47 +801,8 @@ async function addCustomerMaintenance(customerId, btnEl) {
   }
 }
 
-function getCustomerMaintenanceLogs(customer) {
-  const all = [];
-  const seen = new Set();
-
-  const pushUnique = (m) => {
-    if (!m) return;
-    const cleanDetail = String(m.detail || "").trim();
-    if (!cleanDetail || cleanDetail === "-") return;
-    if (/GMT[+-]\d+|Indochina Time/i.test(cleanDetail)) return;
-    const cleanDate = formatDateISO(m.date);
-    const key = `${cleanDate}|${cleanDetail}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      all.push({
-        logId: String(m.logId || "").trim(),
-        date: cleanDate,
-        detail: cleanDetail,
-        image: String(m.image || "").trim()
-      });
-    }
-  };
-
-  if (Array.isArray(customer.maintenance)) {
-    customer.maintenance.forEach(pushUnique);
-  }
-  (customer.receipts || []).forEach(r => {
-    if (Array.isArray(r.maintenance)) {
-      r.maintenance.forEach(pushUnique);
-    }
-    (r.items || []).forEach(item => {
-      if (Array.isArray(item.maintenance)) {
-        item.maintenance.forEach(pushUnique);
-      }
-    });
-  });
-
-  return all.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-}
-
 function renderCustomerDetail(filtered) {
-  const safeDate = escapeAttr(formatDateDMY(m.date));
+  const panel = document.getElementById("customerDetailPanel");
   if (!panel) return;
 
   if (filtered.length === 0) {
@@ -789,14 +825,14 @@ function renderCustomerDetail(filtered) {
     <div class="card">
       <div class="cust-header">
         <div>
-          <h2 style="margin:0;color:#1e3a8a;">${safeCustName || "-"}</h2>
+          <h2 style="margin:0;color:var(--accent);">${safeCustName || "-"}</h2>
           <div class="cust-meta-grid">
             <div><strong>รหัสลูกค้า:</strong> ${escapeAttr(current.customerId || "-")}</div>
             <div><strong>เลขภาษี:</strong> ${escapeAttr(current.taxId || "-")}</div>
             <div><strong>โทร:</strong> ${escapeAttr(current.phone || "-")}</div>
             <div><strong>ที่อยู่:</strong> ${escapeAttr(current.address || "-")}</div>
           </div>
-          ${current.note ? `<div style="margin-top:6px;font-size:13px;color:#475569;"><strong>หมายเหตุ:</strong> ${escapeAttr(current.note)}</div>` : ""}
+          ${current.note ? `<div style="margin-top:6px;font-size:13px;color:var(--muted);"><strong>หมายเหตุ:</strong> ${escapeAttr(current.note)}</div>` : ""}
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -815,19 +851,11 @@ function renderCustomerDetail(filtered) {
               </button>`
             : `<span class="pill">ยังไม่มี Diagram ลูกค้า</span>`}
         </div>
-        function formatDateDMY(val) {
-  const dt = parseCleanDate(val);
-  if (!dt) return "-";
-  const d = String(dt.getDate()).padStart(2, "0");
-  const m = String(dt.getMonth() + 1).padStart(2, "0");
-  const y = dt.getFullYear(); // หากต้องการปี พ.ศ. ให้ใช้ dt.getFullYear() + 543
-  return `${d}/${m}/${y}`;
-}
       </div>
 
-      <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
+      <div class="invoice-box" style="margin-bottom:16px;background:var(--surface-subtle);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="color:#1e3a8a;">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
+          <strong style="color:var(--accent);">บันทึกและประวัติการซ่อมบำรุงของลูกค้า (${custLogs.length} รายการ)</strong>
         </div>
 
         <div class="maint-form" style="margin-bottom:10px;">
@@ -840,16 +868,16 @@ function renderCustomerDetail(filtered) {
         </div>
 
         ${custLogs.length === 0
-          ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
+          ? `<div style="font-size:13px;color:var(--muted);">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
               ${custLogs.map(m => {
                 const fixImgUrl = resolveFiximageUrl(m.image, current.customerId);
-                const safeDate = escapeAttr(formatDateISO(m.date));
+                const safeDate = escapeAttr(formatDateDMY(m.date));
                 const safeDetail = escapeAttr(m.detail);
                 const safeLogId = escapeAttr(m.logId || "");
                 const safeRawImg = escapeAttr(m.image || "");
                 return `
-                  <li style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #e2e8f0;">
+                  <li style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);">
                     <div><b>${safeDate}:</b> ${safeDetail}</div>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       ${fixImgUrl
@@ -892,7 +920,7 @@ function renderCustomerDetail(filtered) {
               <div>
                 <strong>เลขที่บิล: ${safeRecNo || "-"}</strong>
                 ${r.jobTitle ? `— <span>${escapeAttr(r.jobTitle)}</span>` : ""}
-                ${r.issueDate ? `<span class="pill" style="margin-left:6px;">วันที่: ${formatDateISO(r.issueDate)}</span>` : ""}
+                ${r.issueDate ? `<span class="pill" style="margin-left:6px;">วันที่: ${formatDateDMY(r.issueDate)}</span>` : ""}
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -955,7 +983,7 @@ function renderCustomerDetail(filtered) {
                         <td>${escapeAttr(item.model || "-")}</td>
                         <td>${escapeAttr(item.serialNo || "-")}</td>
                         <td><code>${escapeAttr(item.ip || "-")}</code></td>
-                        <td>${formatDateISO(item.warrantyEnd)}<br/>${badge}</td>
+                        <td>${formatDateDMY(item.warrantyEnd)}<br/>${badge}</td>
                         <td>${Number(item.price || 0).toLocaleString("th-TH")}</td>
                         <td>${escapeAttr(item.distributor || "-")}</td>
                         <td>${escapeAttr(item.note || "-")}</td>
