@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <header class="topbar">
@@ -165,6 +165,31 @@
     </form>
   </dialog>
 
+  <!-- โมดอลผูก/แก้ไขรูป Fiximage ของรายการซ่อมบำรุง -->
+  <dialog id="fiximageModal" class="modal">
+    <form method="dialog" onsubmit="handleSaveFiximage(event)">
+      <h3>แนบรูปการซ่อมบำรุง (Fiximage)</h3>
+      <input type="hidden" id="fixImgLogId" />
+      <input type="hidden" id="fixImgCustId" />
+      <input type="hidden" id="fixImgDetail" />
+
+      <div class="form-group">
+        <label>รายการซ่อม</label>
+        <input type="text" id="fixImgTargetLabel" readonly />
+      </div>
+
+      <div class="form-group">
+        <label>ชื่อไฟล์ในโฟลเดอร์ <code>Fiximage/</code> บน GitHub (เช่น <code>cust72-fix1.jpg</code>)</label>
+        <input type="text" id="fixImgFileName" placeholder="เช่น cust72-fix1.jpg หรือเว้นว่างเพื่อลบรูป" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeFiximageModal()">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกรูป</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- โมดอลแก้ไขบิล (Invoice) -->
   <dialog id="editInvoiceModal" class="modal">
     <form method="dialog" onsubmit="handleSaveInvoiceEdit(event)">
@@ -284,6 +309,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>
