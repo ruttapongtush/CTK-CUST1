@@ -77,6 +77,15 @@ function formatDateISO(val) {
   return `${y}-${m}-${d}`;
 }
 
+function formatDateDMY(val) {
+  const dt = parseCleanDate(val);
+  if (!dt) return "-";
+  const d = String(dt.getDate()).padStart(2, "0");
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const y = dt.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
 function isWarrantyActive(endDateVal) {
   const target = parseCleanDate(endDateVal);
   if (!target) return true;
@@ -766,7 +775,7 @@ function getCustomerMaintenanceLogs(customer) {
 }
 
 function renderCustomerDetail(filtered) {
-  const safeDate = escapeAttr(formatDateDMY(m.date));
+  const panel = document.getElementById("customerDetailPanel");
   if (!panel) return;
 
   if (filtered.length === 0) {
@@ -815,14 +824,6 @@ function renderCustomerDetail(filtered) {
               </button>`
             : `<span class="pill">ยังไม่มี Diagram ลูกค้า</span>`}
         </div>
-        function formatDateDMY(val) {
-  const dt = parseCleanDate(val);
-  if (!dt) return "-";
-  const d = String(dt.getDate()).padStart(2, "0");
-  const m = String(dt.getMonth() + 1).padStart(2, "0");
-  const y = dt.getFullYear(); // หากต้องการปี พ.ศ. ให้ใช้ dt.getFullYear() + 543
-  return `${d}/${m}/${y}`;
-}
       </div>
 
       <div class="invoice-box" style="margin-bottom:16px;background:#f8fafc;">
@@ -844,7 +845,7 @@ function renderCustomerDetail(filtered) {
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
               ${custLogs.map(m => {
                 const fixImgUrl = resolveFiximageUrl(m.image, current.customerId);
-                const safeDate = escapeAttr(formatDateISO(m.date));
+                const safeDate = escapeAttr(formatDateDMY(m.date));
                 const safeDetail = escapeAttr(m.detail);
                 const safeLogId = escapeAttr(m.logId || "");
                 const safeRawImg = escapeAttr(m.image || "");
