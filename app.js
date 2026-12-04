@@ -1,4 +1,5 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbziGhvpuP0QmvRBswNNjBFpSfVkP_97yXKwXjLGkIVlNq6DLZzZsc4mYM7E5BRd6FgN/exec";
+const FIXIMAGE_BASE_URL = "https://ruttapongtush.github.io/CTK-CUST1/Fiximage/";
 
 let customersData = [];
 let selectedCustomerId = null;
@@ -93,6 +94,15 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
+function resolveFiximageUrl(imgVal) {
+  const s = String(imgVal || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  const cleanName = s.replace(/^(\.\/|\/)?Fiximage\//i, "").split("/").pop();
+  if (!cleanName) return "";
+  return `${FIXIMAGE_BASE_URL}${encodeURIComponent(cleanName)}`;
+}
+
 function toEmbeddableUrl(rawUrl) {
   const s = String(rawUrl || "").trim();
   if (!s) return "";
@@ -165,6 +175,39 @@ function closePdfViewer() {
   const iframe = document.getElementById("pdfIframe");
   if (iframe) iframe.src = "";
   if (modal) modal.close();
+}
+
+function openFiximageModal(customerId, logId, detail, currentImage) {
+  document.getElementById("fixImgCustId").value = customerId || "";
+  document.getElementById("fixImgLogId").value = logId || "";
+  document.getElementById("fixImgDetail").value = detail || "";
+  document.getElementById("fixImgTargetLabel").value = detail || "-";
+  const rawName = String(currentImage || "").trim().replace(/^(\.\/|\/)?Fiximage\//i, "").split("/").pop();
+  document.getElementById("fixImgFileName").value = rawName || "";
+  document.getElementById("fiximageModal").showModal();
+}
+
+function closeFiximageModal() {
+  document.getElementById("fiximageModal").close();
+}
+
+async function handleSaveFiximage(e) {
+  e.preventDefault();
+  const payload = {
+    action: "updateMaintenanceImage",
+    customerId: document.getElementById("fixImgCustId").value.trim(),
+    logId: document.getElementById("fixImgLogId").value.trim(),
+    detail: document.getElementById("fixImgDetail").value.trim(),
+    image: document.getElementById("fixImgFileName").value.trim()
+  };
+
+  try {
+    await postAction(payload);
+    closeFiximageModal();
+    await fetchFromSheet();
+  } catch (err) {
+    alert("บันทึกรูปการซ่อมไม่สำเร็จ: " + err.message);
+  }
 }
 
 function triggerBillScanUpload(customerId, receiptNo, btnEl) {
@@ -635,11 +678,17 @@ function getCustomerMaintenanceLogs(customer) {
     if (!m) return;
     const cleanDetail = String(m.detail || "").trim();
     if (!cleanDetail || cleanDetail === "-") return;
+    if (/GMT[+-]\d+|Indochina Time/i.test(cleanDetail)) return;
     const cleanDate = formatDateISO(m.date);
     const key = `${cleanDate}|${cleanDetail}`;
     if (!seen.has(key)) {
       seen.add(key);
-      all.push({ date: cleanDate, detail: cleanDetail });
+      all.push({
+        logId: String(m.logId || "").trim(),
+        date: cleanDate,
+        detail: cleanDetail,
+        image: String(m.image || "").trim()
+      });
     }
   };
 
@@ -728,7 +777,34 @@ function renderCustomerDetail(filtered) {
         ${custLogs.length === 0
           ? `<div style="font-size:13px;color:#64748b;">ยังไม่มีประวัติการซ่อมบำรุงสำหรับลูกค้ารายนี้</div>`
           : `<ul class="maint-list" style="margin:6px 0 0;font-size:13px;line-height:1.6;">
-              ${custLogs.map(m => `<li><b>${escapeAttr(formatDateISO(m.date))}:</b> ${escapeAttr(m.detail)}</li>`).join("")}
+              ${custLogs.map(m => {
+                const fixImgUrl = resolveFiximageUrl(m.image);
+                const safeDate = escapeAttr(formatDateISO(m.date));
+                const safeDetail = escapeAttr(m.detail);
+                const safeLogId = escapeAttr(m.logId || "");
+                const safeRawImg = escapeAttr(m.image || "");
+                return `
+                  <li style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #e2e8f0;">
+                    <div><b>${safeDate}:</b> ${safeDetail}</div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${fixImgUrl
+                        ? `<button type="button" class="btn btn-secondary btn-sm"
+                            onclick="openPdfViewer('${escapeAttr(fixImgUrl)}', 'รูปซ่อมบำรุง — ${safeDate}')">
+                            ดูรูป
+                          </button>
+                          <img src="${escapeAttr(fixImgUrl)}" alt="Fiximage"
+                            style="height:32px;width:auto;border-radius:4px;object-fit:cover;cursor:pointer;"
+                            onclick="openPdfViewer('${escapeAttr(fixImgUrl)}', 'รูปซ่อมบำรุง — ${safeDate}')"
+                            onerror="this.style.display='none'" />`
+                        : `<span class="text-muted" style="font-size:12px;">ยังไม่มีรูป</span>`}
+                      <button type="button" class="btn btn-ghost btn-sm"
+                        onclick="openFiximageModal('${safeCustId}', '${safeLogId}', '${safeDetail}', '${safeRawImg}')">
+                        ${fixImgUrl ? "เปลี่ยนรูป" : "+ เพิ่มรูป"}
+                      </button>
+                    </div>
+                  </li>
+                `;
+              }).join("")}
             </ul>`}
       </div>
 
