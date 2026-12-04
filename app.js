@@ -94,7 +94,7 @@ function formatDateDMY(val) {
   if (!dt) return "-";
   const d = String(dt.getDate()).padStart(2, "0");
   const m = String(dt.getMonth() + 1).padStart(2, "0");
-  const y = dt.getFullYear();
+  const y = dt.getFullYear() + 543;
   return `${d}/${m}/${y}`;
 }
 
@@ -771,7 +771,7 @@ async function addCustomerMaintenance(customerId, btnEl) {
   const detailVal = detailEl ? detailEl.value.trim() : "";
 
   if (!dateVal || dateVal === "-" || !detailVal) {
-    alert("กรุณากรอกวันที่ซ่อม/เปลี่ยน และรายละเอียดการซ่อมบำรุง");
+    alert("กรุณากรอกวันที่ (ว/ด/พ.ศ.) และรายละเอียดการซ่อมบำรุง");
     return;
   }
 
@@ -818,7 +818,7 @@ function renderCustomerDetail(filtered) {
   const safeCustId = escapeAttr(current.customerId);
   const safeCustName = escapeAttr(current.customerName || "");
   const custLogs = getCustomerMaintenanceLogs(current);
-  const todayStr = formatDateISO(new Date());
+  const todayBuddhistStr = formatDateDMY(new Date());
   const resolvedMasterDiag = resolveDiagramUrl(current.masterDiagramPdf, current.customerId);
 
   panel.innerHTML = `
@@ -859,7 +859,7 @@ function renderCustomerDetail(filtered) {
         </div>
 
         <div class="maint-form" style="margin-bottom:10px;">
-          <input type="date" id="custMDate_${safeCustId}" value="${todayStr}" />
+          <input type="text" id="custMDate_${safeCustId}" style="width:130px;" value="${escapeAttr(todayBuddhistStr)}" placeholder="ว/ด/พ.ศ." />
           <input type="text" id="custMDetail_${safeCustId}" style="flex:1;min-width:240px;" placeholder="พิมพ์รายละเอียดการซ่อม / เปลี่ยนอุปกรณ์ / อาการเสีย..." />
           <button type="button" class="btn btn-primary btn-sm"
             onclick="addCustomerMaintenance('${safeCustId}', this)">
