@@ -3,26 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=21" />
+  <title>CTK Customer System — Warm Paper & Ledger</title>
+  <link rel="stylesheet" href="style.css?v=22" />
 </head>
 <body>
   <header class="topbar">
-    <div>
-      <h1>CTK Customer System</h1>
-      <p class="subtitle">ฐานข้อมูลลูกค้า · บิล/งานติดตั้ง · Diagram (PDF) · ประวัติซ่อมแซม</p>
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <h1>CTK Customer System</h1>
+        <span class="theme-chip">3. Warm Paper &amp; Ledger</span>
+      </div>
+      <button type="button" class="btn btn-secondary" onclick="fetchFromSheet()">รีเฟรชข้อมูล</button>
     </div>
-    <button type="button" class="btn btn-secondary" onclick="fetchFromSheet()">รีเฟรชข้อมูล</button>
-  </header>
 
-  <section class="search-bar">
-    <input
-      type="text"
-      id="globalSearch"
-      placeholder="ค้นหาชื่อลูกค้า, รหัสลูกค้า, เลขที่บิล (เช่น Invoice1234), รุ่นสินค้า, S/N หรือ IP..."
-      oninput="renderAll()"
-    />
-  </section>
+    <section class="search-bar">
+      <input
+        type="text"
+        id="globalSearch"
+        placeholder="ค้นหาชื่อลูกค้า, รหัสลูกค้า (CUST72), เลขที่บิล, รุ่นสินค้า, S/N หรือ IP..."
+        oninput="renderAll()"
+      />
+      <div class="filter-pills" id="filterPills">
+        <button type="button" class="filter-pill active" onclick="setFilterMode('all', this)">ทั้งหมด</button>
+        <button type="button" class="filter-pill" onclick="setFilterMode('has_fiximage', this)">มี Fiximage</button>
+        <button type="button" class="filter-pill" onclick="setFilterMode('expired_warranty', this)">หมดประกัน</button>
+      </div>
+    </section>
+  </header>
 
   <main class="layout-grid">
     <aside class="customer-sidebar">
@@ -51,12 +58,12 @@
 
       <div class="form-group">
         <label>เลขที่บิล (InvoiceNO)</label>
-        <input type="text" id="addInvNo" required placeholder="เช่น inv2669060 หรือ 2026120301" />
+        <input type="text" id="addInvNo" required placeholder="เช่น 202611182026" />
       </div>
 
       <div class="form-group">
         <label>ชื่องาน (JobName)</label>
-        <input type="text" id="addInvJobName" placeholder="เช่น ติดตั้งกล้อง CCTV 8 ตัว" />
+        <input type="text" id="addInvJobName" placeholder="เช่น ติดตั้ง CCTV + Switch" />
       </div>
 
       <div class="form-group">
@@ -309,6 +316,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
