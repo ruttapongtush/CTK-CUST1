@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer System — Warm Paper & Ledger</title>
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
 </head>
 <body>
   <header class="topbar">
@@ -72,12 +72,8 @@
       </div>
 
       <div class="form-group">
-        <label>วันที่ออกบิล (InvoiceDate)</label>
-        <!-- ใน addInvoiceModal -->
-<input type="text" id="addInvDate" placeholder="ว/ด/พ.ศ. เช่น 04/12/2569" />
-
-<!-- ใน editInvoiceModal -->
-<input type="text" id="editInvDate" placeholder="ว/ด/พ.ศ. เช่น 04/12/2569" />
+        <label>วันที่ออกบิล (ว/ด/พ.ศ.)</label>
+        <input type="text" id="addInvDate" placeholder="ว/ด/พ.ศ. เช่น 04/12/2569" />
       </div>
 
       <div class="form-group">
@@ -126,7 +122,7 @@
 
       <div class="form-group">
         <label>การรับประกัน (Warranty)</label>
-        <input type="text" id="addItemWarranty" placeholder="เช่น 3Y, 1Y หรือ 2027-12-31" />
+        <input type="text" id="addItemWarranty" placeholder="เช่น 3Y, 1Y หรือ 31/12/2570" />
       </div>
 
       <div class="form-group">
@@ -224,8 +220,8 @@
       </div>
 
       <div class="form-group">
-        <label>วันที่ออกบิล (InvoiceDate)</label>
-        <input type="date" id="editInvDate" />
+        <label>วันที่ออกบิล (ว/ด/พ.ศ.)</label>
+        <input type="text" id="editInvDate" placeholder="ว/ด/พ.ศ. เช่น 04/12/2569" />
       </div>
 
       <div class="form-group">
@@ -272,7 +268,7 @@
 
       <div class="form-group">
         <label>วันหมดประกัน / การรับประกัน (Warranty)</label>
-        <input type="text" id="editItemWarranty" placeholder="เช่น 3Y, 1Y หรือ 2027-12-31" />
+        <input type="text" id="editItemWarranty" placeholder="เช่น 3Y, 1Y หรือ 31/12/2570" />
       </div>
 
       <div class="form-group">
@@ -320,6 +316,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
