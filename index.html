@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CTK Customer — ระบบลูกค้า บิล Diagram และประวัติซ่อม</title>
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
 </head>
 <body>
   <header class="topbar">
@@ -154,8 +154,8 @@
       </div>
 
       <div class="form-group">
-        <label>พาธไฟล์ใน Repo (เช่น <code>Diagram/DR.Gift.pdf</code>)</label>
-        <input type="text" id="diagPdfUrl" required placeholder="Diagram/DR.Gift.pdf" />
+        <label>ชื่อไฟล์หรือพาธใน <code>Diagram/</code> (เช่น <code>Diagram/cust72/plan1.pdf</code> หรือ <code>plan1.pdf</code>)</label>
+        <input type="text" id="diagPdfUrl" required placeholder="Diagram/cust72/plan1.pdf" />
       </div>
 
       <div class="modal-actions">
@@ -179,8 +179,8 @@
       </div>
 
       <div class="form-group">
-        <label>ชื่อไฟล์ในโฟลเดอร์ <code>Fiximage/</code> บน GitHub (เช่น <code>cust72-fix1.jpg</code>)</label>
-        <input type="text" id="fixImgFileName" placeholder="เช่น cust72-fix1.jpg หรือเว้นว่างเพื่อลบรูป" />
+        <label>ชื่อไฟล์หรือพาธใน <code>Fiximage/</code> (เช่น <code>Fiximage/cust72/fix1.jpg</code> หรือ <code>fix1.jpg</code> — เว้นว่างเพื่อลบรูป)</label>
+        <input type="text" id="fixImgFileName" placeholder="Fiximage/cust72/fix1.jpg" />
       </div>
 
       <div class="modal-actions">
@@ -309,6 +309,6 @@
     onchange="handleBillImageSelected(event)"
   />
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
